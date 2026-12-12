@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#090d16">
+  <meta name="description" content="CARLYX AI STUDIO — votre espace IA propulsé par Qwen.">
+  <title>CARLYX AI STUDIO</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="brand"><div class="brand-mark">C</div><div><strong>CARLYX</strong><span>AI STUDIO</span></div></div>
+      <button class="new-chat" id="newChat"><span>＋</span> Nouvelle discussion</button>
+      <div class="side-label">ESPACE DE TRAVAIL</div>
+      <button class="side-link active"><span>◈</span> Assistant IA</button>
+      <div class="side-label history-label">RÉCENT</div>
+      <div id="history" class="history"><p class="empty-history">Tes conversations apparaîtront ici.</p></div>
+      <div class="sidebar-bottom"><div class="status-dot"></div><span id="connectionText">Vérification du service…</span></div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <button class="mobile-menu" id="mobileMenu" aria-label="Ouvrir le menu">☰</button>
+        <div class="top-title">Assistant <span class="model-pill">QWEN CLOUD</span></div>
+        <button class="clear-btn" id="clearChat">Effacer</button>
+      </header>
+      <section class="chat-area" id="chatArea">
+        <div class="welcome" id="welcome">
+          <div class="welcome-orb">C</div>
+          <p class="eyebrow">VOTRE ESPACE INTELLIGENT</p>
+          <h1>Une idée mérite<br><span>de devenir réelle.</span></h1>
+          <p class="welcome-copy">Pose une question, développe un projet ou explore une nouvelle idée avec CARLYX.</p>
+          <div class="suggestions">
+            <button class="suggestion" data-prompt="Aide-moi à construire un projet étape par étape."><span>↗</span><b>Construire un projet</b><small>Transformer une idée en plan concret</small></button>
+            <button class="suggestion" data-prompt="Explique-moi un sujet difficile de façon simple."><span>⌘</span><b>Apprendre rapidement</b><small>Comprendre avec des exemples</small></button>
+            <button class="suggestion" data-prompt="Aide-moi à écrire et améliorer un code propre."><span>〈/〉</span><b>Développer du code</b><small>Analyser et créer des solutions</small></button>
+          </div>
+        </div>
+        <div id="messages" class="messages" aria-live="polite"></div>
+      </section>
+      <footer class="composer-wrap">
+        <form id="chatForm" class="composer">
+          <textarea id="prompt" rows="1" maxlength="12000" placeholder="Écris ton message à CARLYX…" aria-label="Ton message"></textarea>
+          <button id="sendBtn" class="send-btn" type="submit" aria-label="Envoyer">↑</button>
+        </form>
+        <p class="disclaimer">CARLYX peut faire des erreurs. Vérifie les informations importantes.</p>
+      </footer>
+    </main>
+  </div>
+  <script src="/app.js"></script>
+</body>
+</html>
