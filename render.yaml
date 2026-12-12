@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: carlyx-ai-studio
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 20
+      - key: QWEN_API_KEY
+        sync: false
+      - key: QWEN_MODEL
+        value: qwen3.5-flash
+      - key: QWEN_BASE_URL
+        value: https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1
