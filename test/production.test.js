@@ -91,3 +91,37 @@ test("unconfigured providers fail closed and HTTP provider URLs are rejected", a
   const provider = new RestVideoProvider(config, async () => { throw new Error("must not be called"); });
   await assert.rejects(() => provider.submit({ prompt: "x", durationSeconds: 5, aspectRatio: "16:9" }), error => error.statusCode === 503);
 });
+
+test("concurrent duplicate scene submissions are blocked before a second provider call", async () => {
+  const store = new InMemoryProjectStore();
+  const project = sampleProject();
+  store.create(project);
+  let release;
+  let calls = 0;
+  const videoProvider = {
+    config: { videoProviderName: "Test Provider" },
+    submit: async () => {
+      calls += 1;
+      await new Promise(resolve => { release = resolve; });
+      return { id: "locked-task", status: "queued" };
+    }
+  };
+  const production = new ProductionOrchestrator({
+    projectStore: store,
+    videoProvider,
+    speechProvider: { generate: async () => ({ buffer: Buffer.from("a"), contentType: "audio/mpeg" }) }
+  });
+  const firstPromise = production.startScene(project.id, project.scenes[0].id);
+  await new Promise(resolve => setImmediate(resolve));
+  const duplicate = await production.startScene(project.id, project.scenes[0].id);
+  assert.equal(duplicate.status, 409);
+  assert.equal(calls, 1);
+  release();
+  const first = await firstPromise;
+  assert.equal(first.render.status, "queued");
+});
+
+test("provider base URLs reject embedded credentials and query parameters", () => {
+  assert.throws(() => readConfig({ PORT: "3000", VIDEO_API_BASE_URL: "https://user:pass@video.example.test/v1" }), /identifiants/);
+  assert.throws(() => readConfig({ PORT: "3000", VOICE_API_BASE_URL: "https://voice.example.test/v1?token=x" }), /paramètres/);
+});
