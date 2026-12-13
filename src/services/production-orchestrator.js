@@ -106,13 +106,12 @@ class ProductionOrchestrator {
     if (this.pendingAssembly.has(projectId)) return { error: "Un assemblage est déjà en cours pour ce projet.", status: 409 };
     this.pendingAssembly.add(projectId);
     try {
-      const clips = [];
-      for (const scene of [...project.scenes].sort((a, b) => a.order - b.order)) {
-        clips.push(await this.videoProvider.download(scene.render.providerTaskId, scene.render.videoUrl));
-      }
+      const orderedScenes = [...project.scenes].sort((a, b) => a.order - b.order);
       const voice = project.voice?.id ? await this.projectStore.getAsset(projectId, project.voice.id) : null;
       const assembled = await this.videoAssembler({
-        clips, voice, aspectRatio: project.aspectRatio,
+        clipSources: orderedScenes,
+        downloadClip: scene => this.videoProvider.download(scene.render.providerTaskId, scene.render.videoUrl),
+        voice, aspectRatio: project.aspectRatio,
         ffmpegPath: this.config.ffmpegPath,
         timeoutMs: this.config.assemblyTimeoutMs || 300000,
         maxOutputBytes: this.config.maxFinalVideoBytes || 120 * 1024 * 1024
