@@ -42,6 +42,7 @@ function readConfig(env = process.env) {
     rateLimitWindowMs: 60_000,
     rateLimitMax: 20,
     qwenTimeoutMs: 90_000,
+    ffmpegPath: (env.FFMPEG_PATH || "ffmpeg").trim(),
     assemblyTimeoutMs: 300_000,
     maxFinalVideoBytes: 120 * 1024 * 1024
   });
