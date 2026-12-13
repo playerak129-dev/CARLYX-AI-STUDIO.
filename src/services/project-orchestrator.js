@@ -108,7 +108,7 @@ class ProjectOrchestrator {
   }
 
   approveScene(projectId, sceneId) {
-    const project = this.get(projectId);
+    const project = await this.get(projectId);
     if (!project) return { error: "Projet introuvable.", status: 404 };
     const index = project.scenes.findIndex(scene => scene.id === sceneId);
     if (index < 0) return { error: "Scène introuvable.", status: 404 };
