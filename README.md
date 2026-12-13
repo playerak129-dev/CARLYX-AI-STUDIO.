@@ -1,6 +1,6 @@
 # CARLYX AI STUDIO
 
-Mobile-first AI studio with a Qwen Cloud assistant and a first project-planning workflow.
+Mobile-first AI studio with a Qwen assistant, structured project planning and an asynchronous scene-production workflow.
 
 ## Architecture
 
@@ -10,48 +10,91 @@ Mobile-first AI studio with a Qwen Cloud assistant and a first project-planning 
 - API routing: `src/routes/`.
 - Security: `src/security/`.
 - Input validation: `src/validation/`.
-- Project orchestration and temporary store: `src/services/`.
-- Provider adapters: `src/providers/`.
+- Project planning and production orchestration: `src/services/`.
+- External provider adapters: `src/providers/`.
 - HTTP utilities: `src/http/`.
 - Architecture decisions: `docs/ARCHITECTURE.md`.
 
-The Qwen API key stays on the server and is never sent to the browser.
+Secrets remain on the server and are never returned to the browser.
 
-## Project workflow (Phase C)
+## Project planning workflow
 
-1. Create a project with title, creative brief, language, aspect ratio, visual style, target duration and character-continuity mode.
-2. Ask Qwen to generate a structured plan containing a logline, synopsis, characters and ordered scenes.
-3. Review each scene in the Studio workspace.
-4. Approve scenes sequentially, or request a Qwen revision with written feedback.
-5. The project becomes `ready_for_production` after every scene is approved.
+1. Create a project with title, brief, language, aspect ratio, visual style, target duration and character-continuity mode.
+2. Qwen generates a structured plan with a logline, synopsis, characters and ordered scenes.
+3. Review and approve scenes sequentially.
+4. Request a revision from Qwen with written feedback when needed.
 
-Authenticated API endpoints:
+## Video production workflow (Phase D)
 
-- `GET /api/projects`
-- `POST /api/projects`
-- `GET /api/projects/:projectId`
-- `POST /api/projects/:projectId/plan`
-- `POST /api/projects/:projectId/scenes/:sceneId/approve`
-- `POST /api/projects/:projectId/scenes/:sceneId/revise`
+1. A scene must be approved before its render can be submitted.
+2. The first scene is submitted to the configured video provider.
+3. The next scene cannot be submitted until the previous scene has completed successfully.
+4. The client can refresh the provider task status.
+5. Completed scene media is streamed through authenticated CARLYX endpoints; provider URLs are not exposed to the browser.
+6. Optional voiceover uses an OpenAI-compatible speech endpoint and the scene dialogue.
 
-All project endpoints use the same shared bearer token as chat.
+Authenticated endpoints:
 
-## Important prototype limitations
+- `GET /api/production/providers`
+- `POST /api/projects/:projectId/scenes/:sceneId/render`
+- `GET /api/projects/:projectId/scenes/:sceneId/render`
+- `GET /api/projects/:projectId/scenes/:sceneId/video`
+- `POST /api/projects/:projectId/voice`
+- `GET /api/projects/:projectId/voice/:assetId`
 
-- Projects and scenes are stored in process memory only. They are lost when the server restarts or redeploys.
-- There are no individual accounts, roles, persistent database, durable file storage or video-rendering engine yet.
-- Qwen generates text plans and scene prompts only. It does not generate video.
-- Scene approval is a production gate; it does not trigger a video render in this phase.
-- The rate limiter is process-local and resets on restart; it is not shared between multiple instances.
+### Provider contracts
+
+The video adapter uses the CARLYX REST Video Jobs v1 contract:
+
+- `POST {VIDEO_API_BASE_URL}/videos` with `model`, `prompt`, `seconds` and `size`; response must include `id` (or `task_id` / `job_id`).
+- `GET {VIDEO_API_BASE_URL}/videos/:id` returns `status` (or `state`) and, on completion, optionally `video_url`, `output_url`, `output.url` or `result.url`.
+- If no output URL is provided, the adapter downloads `GET {VIDEO_API_BASE_URL}/videos/:id/content`.
+- Returned media URLs must use HTTPS and the same hostname as the configured API base URL. The downloaded file is limited to 150 MB.
+
+The voice adapter uses an OpenAI-compatible `POST {VOICE_API_BASE_URL}/audio/speech` endpoint with `model`, `voice`, `input` and `response_format=mp3`.
+
+These are explicit integration contracts, not a claim that any specific provider has already been tested or is compatible. A provider needs a small adapter if its API uses a different task or media contract.
+
+### Render environment variables
+
+Required for the existing assistant:
+
+- `APP_ACCESS_TOKEN`: shared access secret, minimum 32 characters.
+- `QWEN_API_KEY`: Qwen key.
+- `QWEN_MODEL`: defaults to `qwen3.5-flash`.
+- `QWEN_BASE_URL`: defaults to the Singapore DashScope endpoint.
+
+Optional video provider:
+
+- `VIDEO_API_BASE_URL`: HTTPS API root.
+- `VIDEO_API_KEY`: private bearer token.
+- `VIDEO_MODEL`: exact model ID from the provider.
+- `VIDEO_PROVIDER_NAME`: display label; defaults to Custom REST video provider.
+
+Optional speech provider:
+
+- `VOICE_API_BASE_URL`: HTTPS API root.
+- `VOICE_API_KEY`: private bearer token.
+- `VOICE_MODEL`: exact speech model ID.
+- `VOICE_NAME`: voice ID; defaults to `alloy`.
+
+No video or voice provider is configured by default. Do not add credentials until the provider's actual free quota, API access, region support and terms have been checked. A provider's consumer website is not automatically an API.
+
+## Prototype limitations
+
+- Projects, render metadata and generated audio are stored in process memory. A restart or redeploy loses them.
+- Video jobs run at the external provider; CARLYX does not run a GPU or host a video model.
+- Status refresh is user-triggered; there is no durable background worker yet.
+- The current phase streams individual scene clips. It does not concatenate them into a final film, add music, mix voice and scene audio, or export a final MP4.
+- There is no persistent object storage, database, user accounts or distributed job queue.
 - The shared access token is not individual user authentication.
-
-The next production phase must connect a video-generation provider and job lifecycle. Persistent storage should be added before relying on project data operationally.
+- In-memory rate limiting is not distributed across multiple Render instances.
 
 ## Run locally
 
 Requirements: Node.js 20+.
 
-Set `APP_ACCESS_TOKEN` to a private random secret of at least 32 characters and set `QWEN_API_KEY` to a valid provider key. Then run:
+Set a private `APP_ACCESS_TOKEN` of at least 32 characters and the required provider credentials in environment variables. Then run:
 
 ```bash
 npm start
@@ -59,15 +102,9 @@ npm start
 
 Open http://localhost:3000.
 
-## Render environment
+## Render
 
-- `PORT`: supplied by Render; defaults to 3000 locally.
-- `APP_ACCESS_TOKEN`: required shared access secret, minimum 32 characters.
-- `QWEN_API_KEY`: private provider key.
-- `QWEN_MODEL`: defaults to `qwen3.5-flash`.
-- `QWEN_BASE_URL`: defaults to the Singapore OpenAI-compatible endpoint; must match the API key region.
-
-Qwen inference may be usage-billed unless the provider account has credits or an applicable free offer. Check the provider's current pricing and quota before use.
+The Blueprint declares optional video and speech environment variables as unsynchronized values. No service is deployed or paid provider enabled by this repository change.
 
 ## Tests
 
