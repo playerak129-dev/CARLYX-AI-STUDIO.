@@ -1,40 +1,49 @@
 # CARLYX AI STUDIO — Architecture
 
-## Boundaries
+## Service boundaries
 
-- `src/config.js`: validates environment configuration and HTTPS provider roots.
+- `src/config.js`: validates environment configuration.
 - `src/app.js`: HTTP server and dependency composition.
 - `src/routes/`: authenticated API contracts.
-- `src/security/`: access-token verification and process-local rate limiting.
-- `src/validation/`: chat, project and revision validation.
-- `src/services/project-orchestrator.js`: Qwen project planning and scene approvals.
-- `src/services/production-orchestrator.js`: scene job lifecycle, ordering and voice assets.
-- `src/providers/video-rest.js`: asynchronous REST video provider adapter.
+- `src/security/`: shared access-token verification and process-local rate limiting.
+- `src/validation/`: input validation.
+- `src/services/project-orchestrator.js`: Qwen planning, approvals and revisions.
+- `src/services/production-orchestrator.js`: provider jobs, narration, final assembly and asset retrieval.
+- `src/services/project-store.js`: in-memory demo store and PostgreSQL implementation.
+- `src/services/video-assembler.js`: bounded temporary workspace and FFmpeg pipeline.
+- `src/providers/video-rest.js`: asynchronous REST video adapter.
 - `src/providers/speech-rest.js`: OpenAI-compatible speech adapter.
-- `src/http/`: response headers and bounded JSON parsing.
 
-## Planning lifecycle
+## Storage design
 
-`draft → in_review → ready_for_production`
+The in-memory store is used only when `DATABASE_URL` is absent. When configured, `PostgresProjectStore` creates `carlyx_projects` and `carlyx_assets` on first access.
 
-Every scene starts pending approval. Scenes must be approved sequentially. Qwen revisions return the changed scene to pending approval.
+Project documents are stored as JSONB. Updates use `SELECT ... FOR UPDATE` inside a transaction to avoid lost updates. Media assets are stored as BYTEA, with a 120 MiB per-asset cap and a 250 MiB total cap per project. This is a prototype storage strategy; move large media to object storage before scaling.
 
-## Production lifecycle
+The connection pool is limited to five clients. A free database may sleep between requests; the first request after inactivity can be slower. The database connection string is a server-only secret.
 
-A scene must be approved. Scene 1 can be submitted first. Scene N cannot be submitted until scene N-1 has a completed render. A provider job is tracked as `queued`, `processing`, `completed` or `failed`. The client polls by requesting the render status endpoint; no in-process timer or durable worker is required.
+## Project and render lifecycles
 
-Only a completed job can be streamed through the authenticated media route. Provider media URLs are not returned to the browser. The adapter restricts media URLs to HTTPS on the configured provider hostname to reduce SSRF risk.
+Planning: `draft → in_review → ready_for_production`.
 
-The optional voice adapter accepts an OpenAI-compatible speech endpoint. Audio is held in memory and streamed only through an authenticated route.
+Each scene begins pending approval. Scenes are approved in order. A scene must be approved before rendering. Scene N cannot be submitted until scene N-1 has completed. Provider tasks are tracked as `queued`, `processing`, `completed` or `failed`.
 
-## Provider contract and configuration
+## Final export
 
-The video adapter is a generic CARLYX contract, not a vendor integration claim. It expects POST `/videos`, GET `/videos/:id`, and either a same-host HTTPS media URL or GET `/videos/:id/content`. A provider with a different contract needs a dedicated adapter. The voice adapter expects POST `/audio/speech`.
+All scene jobs must be completed. The assembler downloads clips one at a time, writes them to a private temporary directory, and enforces a 150 MiB total input cap. FFmpeg normalizes the videos to 720x1280 or 1280x720, 30 fps, then concatenates them in scene order. Scene audio is discarded. If a narration asset exists, it is muxed as the output audio track.
 
-No external video or voice provider is selected or configured by default. Check current API access, free allowance, regional availability, licensing and pricing before adding credentials.
+The MP4 output is capped at 120 MiB, saved to the asset store, and streamed through an authenticated route. Temporary files are deleted in a finally block. FFmpeg runs without a shell and has a bounded timeout.
 
-## Storage and deployment limits
+No subtitle rendering, music track, or timeline mixing is included.
 
-The project store, render metadata and audio assets are in memory. They are lost on restart and not shared across instances. Render's ephemeral filesystem is not treated as durable storage. The current phase does not assemble scene clips into a finished film. Durable storage, job queues, FFmpeg-capable media assembly and a production provider integration remain future work.
+## Security and operational limits
 
-The shared bearer token is temporary access control, not individual accounts or roles. The rate limiter is process-local and is not distributed.
+- Media routes require the shared access token.
+- Provider media URLs are restricted to the configured provider origin over HTTPS.
+- Provider downloads have a 150 MiB per-file cap.
+- Final export and database media storage are size-limited.
+- FFmpeg paths are passed as executable arguments, never through a shell.
+- The shared bearer token is not individual user authentication.
+- The rate limiter is process-local and not distributed.
+- Render Free services have ephemeral local filesystems; only PostgreSQL-backed project/assets survive service restarts. The temporary FFmpeg workspace is deliberately disposable.
+- A durable job queue, object storage, multi-user authentication and distributed rate limiting remain future work.
