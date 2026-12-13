@@ -14,6 +14,8 @@ function readConfig(env = process.env) {
   const qwenBaseUrl = secureBaseUrl(env.QWEN_BASE_URL || DEFAULT_QWEN_BASE_URL, "QWEN_BASE_URL", false);
   const videoBaseUrl = secureBaseUrl(env.VIDEO_API_BASE_URL, "VIDEO_API_BASE_URL");
   const voiceBaseUrl = secureBaseUrl(env.VOICE_API_BASE_URL, "VOICE_API_BASE_URL");
+  const databaseUrl = String(env.DATABASE_URL || "").trim();
+  if (databaseUrl && !/^postgres(?:ql)?:\\/\\//i.test(databaseUrl)) throw new Error("DATABASE_URL doit être une URL PostgreSQL.");
   return Object.freeze({
     port,
     appName: "CARLYX AI STUDIO",
