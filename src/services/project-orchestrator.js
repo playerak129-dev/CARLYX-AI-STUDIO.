@@ -50,7 +50,7 @@ class ProjectOrchestrator {
     this.store = store;
   }
 
-  create(input) {
+  async create(input) {
     const now = new Date().toISOString();
     return this.store.create({
       id: createProjectId(),
@@ -74,7 +74,7 @@ class ProjectOrchestrator {
   }
 
   async generatePlan(id) {
-    const project = this.get(id);
+    const project = await this.get(id);
     if (!project) return null;
     const prompt = [
       "Tu es directeur créatif et scénariste pour CARLYX AI STUDIO.",
