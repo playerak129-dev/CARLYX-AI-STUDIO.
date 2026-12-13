@@ -6,6 +6,7 @@ function createProjectRouter({ orchestrator, production, config }) {
   return async function handleProjects(req, res, url) {
     if (req.method === "GET" && url.pathname === "/api/production/providers") {
       sendJson(res, 200, {
+        persistence: { configured: Boolean(config.databaseUrl), provider: config.databaseUrl ? "PostgreSQL" : "temporary memory" },
         video: {
           configured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
           provider: config.videoProviderName,
