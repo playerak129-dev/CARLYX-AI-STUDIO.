@@ -24,6 +24,17 @@ class InMemoryProjectStore {
     return this.get(id);
   }
   saveAsset(asset) {
+    if (asset.buffer.length > 120 * 1024 * 1024) {
+      const error = new Error("Le média dépasse la limite de stockage de 120 Mo.");
+      error.statusCode = 413;
+      throw error;
+    }
+    const used = [...this.assets.values()].filter(item => item.projectId === asset.projectId).reduce((sum, item) => sum + item.buffer.length, 0);
+    if (used + asset.buffer.length > 250 * 1024 * 1024) {
+      const error = new Error("Le projet a atteint sa limite de stockage de 250 Mo.");
+      error.statusCode = 413;
+      throw error;
+    }
     this.assets.set(asset.id, { ...asset, buffer: Buffer.from(asset.buffer) });
     return { id: asset.id, projectId: asset.projectId, kind: asset.kind, contentType: asset.contentType, size: asset.buffer.length, createdAt: asset.createdAt };
   }
@@ -45,6 +56,7 @@ class PostgresProjectStore {
       connectionTimeoutMillis: 10000,
       application_name: "carlyx-ai-studio"
     });
+    this.pool.on("error", error => console.error("PostgreSQL pool error:", error.name || "Error"));
     this.ready = null;
   }
   async ensureReady() {
@@ -109,6 +121,12 @@ class PostgresProjectStore {
     await this.ensureReady();
     if (asset.buffer.length > 120 * 1024 * 1024) {
       const error = new Error("Le média dépasse la limite de stockage de 120 Mo.");
+      error.statusCode = 413;
+      throw error;
+    }
+    const usage = await this.pool.query("SELECT COALESCE(SUM(octet_length(data)), 0)::bigint AS total FROM carlyx_assets WHERE project_id = $1", [asset.projectId]);
+    if (Number(usage.rows[0].total) + asset.buffer.length > 250 * 1024 * 1024) {
+      const error = new Error("Le projet a atteint sa limite de stockage de 250 Mo.");
       error.statusCode = 413;
       throw error;
     }
