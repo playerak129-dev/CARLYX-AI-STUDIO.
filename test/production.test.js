@@ -125,3 +125,22 @@ test("provider base URLs reject embedded credentials and query parameters", () =
   assert.throws(() => readConfig({ PORT: "3000", VIDEO_API_BASE_URL: "https://user:pass@video.example.test/v1" }), /identifiants/);
   assert.throws(() => readConfig({ PORT: "3000", VOICE_API_BASE_URL: "https://voice.example.test/v1?token=x" }), /paramètres/);
 });
+
+test("speech adapter sends text to the configured OpenAI-compatible endpoint", async () => {
+  let call;
+  const provider = new RestSpeechProvider({
+    voiceApiKey: "voice-test-key",
+    voiceBaseUrl: "https://speech.example.test/v1",
+    voiceModel: "speech-test",
+    voiceName: "voice-1",
+    voiceTimeoutMs: 1000
+  }, async (url, options) => {
+    call = { url: String(url), options };
+    return new Response(Buffer.from("mp3-data"), { status: 200, headers: { "content-type": "audio/mpeg" } });
+  });
+  const result = await provider.generate("Bonjour, CARLYX.");
+  assert.equal(call.url, "https://speech.example.test/v1/audio/speech");
+  assert.equal(JSON.parse(call.options.body).input, "Bonjour, CARLYX.");
+  assert.equal(result.contentType, "audio/mpeg");
+  assert.equal(result.buffer.toString(), "mp3-data");
+});
