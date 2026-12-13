@@ -1,29 +1,38 @@
-# CARLYX AI STUDIO — Architecture du socle
+# CARLYX AI STUDIO — Architecture
 
-## Responsabilités
-- Configuration : src/config.js valide et centralise les variables d'environnement.
-- Transport HTTP : src/app.js construit le serveur et sert les ressources autorisées.
-- Routes : src/routes/ définit les contrats HTTP et orchestre les cas d'usage.
-- Sécurité : src/security/ contient le contrôle d'accès et le limiteur.
-- Validation : src/validation/ contrôle les données avant tout appel fournisseur.
-- Fournisseurs : src/providers/ encapsule les API externes et protège leurs secrets.
-- HTTP : src/http/ centralise les réponses et la lecture JSON.
+## Responsibilities
 
-## Flux chat
-1. Le navigateur appelle /api/chat.
-2. Le routeur vérifie méthode et jeton.
-3. Le limiteur applique le quota IP.
-4. Le validateur normalise et limite l'historique.
-5. L'adaptateur Qwen exécute l'appel distant avec timeout.
-6. Le routeur renvoie une réponse JSON uniforme.
+- `src/config.js`: validates and centralizes environment configuration.
+- `src/app.js`: creates the HTTP server and serves allowlisted public assets.
+- `src/routes/`: defines API contracts and dispatches use cases.
+- `src/security/`: shared bearer-token verification and in-memory rate limiting.
+- `src/validation/`: validates chat, project and scene-correction inputs.
+- `src/services/`: project orchestration, temporary project store and Qwen text adapter.
+- `src/providers/`: isolates external provider calls and server-side secrets.
+- `src/http/`: JSON request parsing and response headers.
 
-## Domaines vidéo préparés
-Les futurs domaines métier seront Project (intentions, langue, format, style, durée, statut), Scene (ordre, durée, prompt, personnages, approbation), GenerationJob (fournisseur, identifiant distant, tentatives, coût estimé, état) et Asset (fichier, type MIME, taille, stockage, métadonnées). Les dépôts et contrats persistants seront créés avec la phase de production correspondante, sans simuler une base de données aujourd'hui.
+## Project lifecycle
 
-## Limites connues
-- Aucun compte, rôle, stockage durable ou moteur vidéo n'est implémenté.
-- Le jeton reste partagé.
-- Le limiteur est en mémoire, se réinitialise au redémarrage et n'est pas partagé entre instances.
+`draft → in_review → ready_for_production`
 
-## Évolution
-Introduire des interfaces ProjectRepository, SceneRepository et AssetRepository avec un adaptateur de stockage réel quand la base de données et le stockage seront choisis. Remplacer le limiteur mémoire par un magasin partagé avant le passage multi-instance.
+- A project begins as a validated creative brief.
+- Qwen produces a structured plan with characters and ordered scenes.
+- Every scene starts at `pending_approval`.
+- Approval is sequential: scene N cannot be approved before all earlier scenes.
+- A pending scene can be revised through Qwen using explicit user feedback.
+- The project becomes ready only after all scenes are approved.
+
+## Current storage boundary
+
+`InMemoryProjectStore` is a deliberate prototype adapter. It supports create, read, list and update operations, but data is lost when the process restarts and is not shared across instances. Replace it with a persistent repository adapter before production use. Do not claim durability.
+
+## Provider boundary
+
+Qwen is used for planning, text generation and scene corrections only. The project workflow does not render video or create media assets. Video generation, provider jobs, retries, cost tracking and asset storage belong to the production phase.
+
+## Security and scaling limits
+
+- The bearer token is shared, not per-user authentication.
+- The in-memory rate limiter resets on restart and is not distributed.
+- Project endpoints are protected by the same access-token gate as chat.
+- Secrets remain in server environment variables and are never included in browser responses.

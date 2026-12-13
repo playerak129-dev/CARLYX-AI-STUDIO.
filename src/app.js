@@ -5,6 +5,9 @@ const { readConfig } = require("./config");
 const { sendJson, SECURITY_HEADERS } = require("./http/respond");
 const { InMemoryRateLimiter } = require("./security/rate-limiter");
 const { createApiRouter } = require("./routes/api");
+const { createProjectRouter } = require("./routes/projects");
+const { ProjectOrchestrator } = require("./services/project-orchestrator");
+const { generateQwenText } = require("./services/qwen-text");
 
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const PUBLIC_FILES = new Set(["index.html", "styles.css", "app.js"]);
@@ -20,7 +23,9 @@ function createApp({ config = readConfig() } = {}) {
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMax
   });
-  const handleApi = createApiRouter({ config, rateLimiter });
+  const orchestrator = new ProjectOrchestrator({ generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
+  const projectRouter = createProjectRouter({ orchestrator, config });
+  const handleApi = createApiRouter({ config, rateLimiter, projectRouter });
 
   const server = http.createServer(async (req, res) => {
     let url;
