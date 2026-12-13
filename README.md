@@ -1,48 +1,60 @@
 # CARLYX AI STUDIO
 
-A mobile-first web chat interface powered by a cloud-hosted Qwen model.
+Mobile-first web studio foundation with a modular Node.js backend and Qwen Cloud chat.
 
 ## Architecture
 
 - Browser: responsive HTML/CSS/JavaScript interface.
-- Backend: Node.js built-in HTTP server.
-- Model: Qwen3.5-Flash through Alibaba Cloud Model Studio.
-- Hosting: Render.
+- HTTP application: src/app.js.
+- Configuration: src/config.js.
+- API routing: src/routes/.
+- Security: src/security/.
+- Input validation: src/validation/.
+- Provider adapters: src/providers/.
+- HTTP utilities: src/http/.
+- Architecture decisions: docs/ARCHITECTURE.md.
 
-The Qwen API key is stored only in the Render environment and is never sent to the browser.
+The Qwen API key is stored only in the server environment and is never sent to the browser.
 
 ## Run locally
 
 Requirements: Node.js 20+.
 
+Set APP_ACCESS_TOKEN to a private random secret of at least 32 characters and set QWEN_API_KEY to a valid provider key. Then run:
+
 ```bash
 npm start
 ```
 
-Open http://localhost:3000. Configure `QWEN_API_KEY` before sending chat messages.
+Open http://localhost:3000.
 
 ## Render deployment
 
-1. Create a new Web Service from this repository.
-2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
-3. Add `APP_ACCESS_TOKEN` as a private secret of at least 32 characters. Generate it with a password manager or a secure random generator. The browser stores the entered token only in the current session.
-4. Add `QWEN_API_KEY` with an API key created in the Singapore region of Alibaba Cloud Model Studio.
-5. Set `QWEN_MODEL` to a model enabled for your account. The default is `qwen3.5-flash`.
-6. Keep `QWEN_BASE_URL` as `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` for a Singapore key. If your key belongs to another region, use that region's official endpoint instead.
-7. Deploy and verify `/api/health`.
+1. Create a Web Service from this repository.
+2. Runtime: Node. Build command: npm install. Start command: npm start.
+3. Configure APP_ACCESS_TOKEN as a private secret (32 characters minimum).
+4. Configure QWEN_API_KEY as a private secret.
+5. Set QWEN_MODEL to a model enabled for your account (default: qwen3.5-flash).
+6. Keep QWEN_BASE_URL aligned with the region of the API key.
+7. Deploy and verify /api/health.
 
-**Important:** Model Studio API keys are region-bound. The API key and endpoint must belong to the same region. Workspace-specific endpoints are also supported by Alibaba Cloud; use the endpoint shown in your Model Studio workspace if you choose that format.
-
-Qwen API inference is usage-billed unless your account has applicable credits or a free promotion. The project hosting target is $0, but this does not guarantee free or unlimited model inference. Check the provider's current pricing and quota before using a key.
+Inference may be usage-billed unless your account has credits or an applicable free offer. Check provider pricing and quota before use.
 
 ## Environment variables
 
-- `PORT`: supplied by Render.
-- `APP_ACCESS_TOKEN`: required shared access secret, minimum 32 characters. Without it, chat requests are blocked. This is temporary shared-token protection, not individual user accounts or role-based authentication.
-- `QWEN_API_KEY`: required secret.
-- `QWEN_MODEL`: defaults to `qwen3.5-flash`.
-- `QWEN_BASE_URL`: defaults to the documented Singapore OpenAI-compatible endpoint. The API key and endpoint region must match.
+- PORT: supplied by Render; defaults to 3000 locally.
+- APP_ACCESS_TOKEN: required shared access secret, minimum 32 characters. It is not individual user authentication.
+- QWEN_API_KEY: required secret for chat.
+- QWEN_MODEL: defaults to qwen3.5-flash.
+- QWEN_BASE_URL: defaults to the Singapore OpenAI-compatible endpoint.
 
-## Current scope
+## Current scope and honest limitations
 
-First milestone: text chat with Qwen Cloud. Image, audio, video, user accounts, persistent conversation storage, and streaming are intentionally not included yet.
+The current product remains a Qwen text-chat prototype. It does not yet provide video generation, user accounts, persistent projects, durable file storage, or conversation persistence. The rate limiter is process-local and resets on restart; it must be replaced by a shared store before scaling to multiple instances.
+
+The modular structure prepares the future Project, Scene, GenerationJob and Asset domains without pretending that persistence or a video engine already exists.
+
+## Tests
+
+- npm run check: syntax checks for the entry point, backend modules and browser script.
+- npm test: Node.js built-in test suite.
