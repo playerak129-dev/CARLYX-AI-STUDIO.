@@ -62,7 +62,7 @@ test("scene correction applies feedback and returns the scene to approval", asyn
       characters: ["Maya"]
     });
   }});
-  const project = orchestrator.create(input);
+  const project = await orchestrator.create(input);
   const planned = await orchestrator.generatePlan(project.id);
   const scene = planned.scenes[0];
   const revised = await orchestrator.reviseScene(project.id, scene.id, "Ajoute une ambiance de pluie et une lumière froide.");
@@ -73,7 +73,7 @@ test("scene correction applies feedback and returns the scene to approval", asyn
 
 test("invalid Qwen plans are rejected instead of being saved", async () => {
   const orchestrator = new ProjectOrchestrator({ generateText: async () => "{\"scenes\":[{\"title\":\"bad\",\"durationSeconds\":90,\"visualPrompt\":\"x\"}]}" });
-  const project = orchestrator.create(input);
+  const project = await orchestrator.create(input);
   await assert.rejects(() => orchestrator.generatePlan(project.id), /données invalides/);
   assert.equal((await orchestrator.get(project.id)).status, "draft");
 });
