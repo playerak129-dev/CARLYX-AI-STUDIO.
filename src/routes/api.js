@@ -13,7 +13,9 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
         providerConfigured: Boolean(config.qwenApiKey),
         accessConfigured: config.accessToken.length >= 32,
         model: config.qwenModel,
-        projectStudio: true
+        projectStudio: true,
+        videoProviderConfigured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
+        voiceProviderConfigured: Boolean(config.voiceApiKey && config.voiceBaseUrl && config.voiceModel)
       });
       return true;
     }
