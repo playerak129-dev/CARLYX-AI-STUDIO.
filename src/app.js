@@ -27,7 +27,8 @@ function createApp({ config = readConfig(), projectStore } = {}) {
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMax
   });
-  const persistentStore = projectStore || createProjectStore(config);\n  const orchestrator = new ProjectOrchestrator({ store: persistentStore, generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
+  const persistentStore = projectStore || createProjectStore(config);
+  const orchestrator = new ProjectOrchestrator({ store: persistentStore, generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
   const videoProvider = new RestVideoProvider(config);
   const speechProvider = new RestSpeechProvider(config);
   const production = new ProductionOrchestrator({ projectStore: orchestrator.store, videoProvider, speechProvider, config });
