@@ -9,6 +9,8 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      - key: APP_ACCESS_TOKEN
+        sync: false
       - key: QWEN_API_KEY
         sync: false
       - key: QWEN_MODEL

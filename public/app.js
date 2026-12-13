@@ -8,6 +8,7 @@ const connectionText = document.getElementById("connectionText");
 const statusDot = document.querySelector(".status-dot");
 let messages = [];
 let busy = false;
+let accessToken = sessionStorage.getItem("carlyx_access_token") || "";
 
 function addMessage(role, content, extra = "") {
   const item = document.createElement("div");
@@ -36,9 +37,26 @@ function updateHistory() {
   historyEl.appendChild(row);
 }
 
+function requestAccessToken() {
+  if (accessToken) return accessToken;
+  const entered = window.prompt("Jeton d’accès CARLYX (il restera uniquement dans cette session) :");
+  if (!entered) return "";
+  accessToken = entered.trim();
+  if (accessToken) sessionStorage.setItem("carlyx_access_token", accessToken);
+  return accessToken;
+}
+
+function clearAccessToken() {
+  accessToken = "";
+  sessionStorage.removeItem("carlyx_access_token");
+  connectionText.textContent = "Jeton effacé · reconnecte-toi";
+}
+
 async function sendMessage(text) {
   const content = text.trim();
   if (!content || busy) return;
+  const token = requestAccessToken();
+  if (!token) return;
   busy = true;
   welcome.hidden = true;
   messages.push({ role: "user", content });
@@ -50,11 +68,12 @@ async function sendMessage(text) {
   try {
     const response = await fetch("/api/chat", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
       body: JSON.stringify({ messages })
     });
     const data = await response.json();
     loading.parentElement.remove();
+    if (response.status === 401) clearAccessToken();
     if (!response.ok) {
       addMessage("assistant", data.error || "Une erreur est survenue.", "error");
     } else {
@@ -85,6 +104,7 @@ document.querySelectorAll(".suggestion").forEach(button => {
 });
 document.getElementById("newChat").addEventListener("click", resetChat);
 document.getElementById("clearChat").addEventListener("click", resetChat);
+document.getElementById("accessBtn").addEventListener("click", clearAccessToken);
 document.getElementById("mobileMenu").addEventListener("click", () => document.getElementById("sidebar").classList.toggle("open"));
 
 function resetChat() {
@@ -97,6 +117,6 @@ function resetChat() {
 }
 
 fetch("/api/health").then(r => r.json()).then(data => {
-  connectionText.textContent = data.providerConfigured ? "Service prêt · " + data.model : "Clé Qwen à configurer";
-  statusDot.classList.toggle("online", data.providerConfigured);
+  connectionText.textContent = !data.accessConfigured ? "Accès sécurisé à configurer" : (data.providerConfigured ? "Service prêt · " + data.model : "Clé Qwen à configurer");
+  statusDot.classList.toggle("online", data.providerConfigured && data.accessConfigured);
 }).catch(() => { connectionText.textContent = "Service indisponible"; });

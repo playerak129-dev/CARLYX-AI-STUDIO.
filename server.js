@@ -1,4 +1,5 @@
 const http = require("node:http");
+const crypto = require("node:crypto");
 const fs = require("node:fs");
 const path = require("node:path");
 
@@ -9,6 +10,7 @@ const MODEL = (process.env.QWEN_MODEL || "qwen3.5-flash").trim();
 // Override this when the API key belongs to another region.
 const BASE_URL = (process.env.QWEN_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
 const MAX_BODY = 1_000_000;
+const ACCESS_TOKEN = process.env.APP_ACCESS_TOKEN || "";
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
 const clients = new Map();
@@ -16,6 +18,7 @@ let requestsSinceSweep = 0;
 
 const SECURITY_HEADERS = {
   "X-Content-Type-Options": "nosniff",
+  "Content-Security-Policy": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
   "X-Frame-Options": "DENY",
   "Referrer-Policy": "strict-origin-when-cross-origin",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
@@ -30,6 +33,15 @@ function send(res, status, data, headers = {}) {
     ...headers
   });
   res.end(JSON.stringify(data));
+}
+
+function hasValidAccess(req) {
+  if (ACCESS_TOKEN.length < 32) return false;
+  const header = req.headers.authorization || "";
+  if (!header.startsWith("Bearer ")) return false;
+  const supplied = Buffer.from(header.slice(7), "utf8");
+  const expected = Buffer.from(ACCESS_TOKEN, "utf8");
+  return supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
 }
 
 function rateLimited(req) {
@@ -129,6 +141,12 @@ function validateMessages(input) {
 }
 
 async function handleChat(req, res) {
+  if (ACCESS_TOKEN.length < 32) {
+    return send(res, 503, { error: "Accès sécurisé non configuré. Définis APP_ACCESS_TOKEN (32 caractères minimum) dans les variables d’environnement." });
+  }
+  if (!hasValidAccess(req)) {
+    return send(res, 401, { error: "Accès refusé. Saisis le jeton d’accès du studio." }, { "WWW-Authenticate": "Bearer" });
+  }
   if (rateLimited(req)) {
     return send(res, 429, { error: "Trop de requêtes. Réessaie dans une minute." }, { "Retry-After": "60" });
   }
@@ -223,6 +241,7 @@ const server = http.createServer(async (req, res) => {
       status: "ok",
       app: "CARLYX AI STUDIO",
       providerConfigured: Boolean(process.env.QWEN_API_KEY),
+      accessConfigured: ACCESS_TOKEN.length >= 32,
       model: MODEL
     });
   }
