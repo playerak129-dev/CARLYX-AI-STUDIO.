@@ -64,7 +64,7 @@
               <div><label for="projectContinuity">Personnages</label><select id="projectContinuity"><option value="strict">Continuité stricte</option><option value="flexible">Continuité flexible</option></select></div>
             </div>
             <button class="primary-btn" id="createProjectBtn" type="submit">Créer et générer le plan</button>
-            <p class="form-note">La génération utilise Qwen Cloud. Les projets sont temporaires dans cette version et seront perdus au redémarrage du serveur.</p>
+            <p class="form-note">La génération utilise Qwen Cloud. La conservation des projets dépend de PostgreSQL : sans DATABASE_URL configurée, ils restent temporaires et seront perdus au redémarrage du serveur.</p>
           </form>
           <div class="project-column">
             <div class="project-list-panel">

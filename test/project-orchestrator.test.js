@@ -35,17 +35,17 @@ test("extractJson handles a fenced JSON response", () => {
 
 test("orchestrator plans, enforces sequential approvals and completes the project", async () => {
   const orchestrator = new ProjectOrchestrator({ generateText: async () => JSON.stringify(plan) });
-  const project = orchestrator.create(input);
+  const project = await orchestrator.create(input);
   const planned = await orchestrator.generatePlan(project.id);
   assert.equal(planned.status, "in_review");
   assert.equal(planned.scenes.length, 2);
 
-  const secondTooSoon = orchestrator.approveScene(project.id, planned.scenes[1].id);
+  const secondTooSoon = await orchestrator.approveScene(project.id, planned.scenes[1].id);
   assert.equal(secondTooSoon.status, 409);
 
-  const first = orchestrator.approveScene(project.id, planned.scenes[0].id);
+  const first = await orchestrator.approveScene(project.id, planned.scenes[0].id);
   assert.equal(first.project.scenes[0].status, "approved");
-  const second = orchestrator.approveScene(project.id, planned.scenes[1].id);
+  const second = await orchestrator.approveScene(project.id, planned.scenes[1].id);
   assert.equal(second.project.status, "ready_for_production");
 });
 
@@ -62,7 +62,7 @@ test("scene correction applies feedback and returns the scene to approval", asyn
       characters: ["Maya"]
     });
   }});
-  const project = orchestrator.create(input);
+  const project = await orchestrator.create(input);
   const planned = await orchestrator.generatePlan(project.id);
   const scene = planned.scenes[0];
   const revised = await orchestrator.reviseScene(project.id, scene.id, "Ajoute une ambiance de pluie et une lumière froide.");
@@ -73,7 +73,7 @@ test("scene correction applies feedback and returns the scene to approval", asyn
 
 test("invalid Qwen plans are rejected instead of being saved", async () => {
   const orchestrator = new ProjectOrchestrator({ generateText: async () => "{\"scenes\":[{\"title\":\"bad\",\"durationSeconds\":90,\"visualPrompt\":\"x\"}]}" });
-  const project = orchestrator.create(input);
+  const project = await orchestrator.create(input);
   await assert.rejects(() => orchestrator.generatePlan(project.id), /données invalides/);
-  assert.equal(orchestrator.get(project.id).status, "draft");
+  assert.equal((await orchestrator.get(project.id)).status, "draft");
 });

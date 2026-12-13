@@ -14,8 +14,11 @@ function readConfig(env = process.env) {
   const qwenBaseUrl = secureBaseUrl(env.QWEN_BASE_URL || DEFAULT_QWEN_BASE_URL, "QWEN_BASE_URL", false);
   const videoBaseUrl = secureBaseUrl(env.VIDEO_API_BASE_URL, "VIDEO_API_BASE_URL");
   const voiceBaseUrl = secureBaseUrl(env.VOICE_API_BASE_URL, "VOICE_API_BASE_URL");
+  const databaseUrl = String(env.DATABASE_URL || "").trim();
+  if (databaseUrl && !/^postgres(?:ql)?:\/\//i.test(databaseUrl)) throw new Error("DATABASE_URL doit être une URL PostgreSQL.");
   return Object.freeze({
     port,
+    databaseUrl,
     appName: "CARLYX AI STUDIO",
     accessToken: env.APP_ACCESS_TOKEN || "",
     qwenApiKey: env.QWEN_API_KEY || "",
@@ -38,7 +41,10 @@ function readConfig(env = process.env) {
     maxConversationChars: 60_000,
     rateLimitWindowMs: 60_000,
     rateLimitMax: 20,
-    qwenTimeoutMs: 90_000
+    qwenTimeoutMs: 90_000,
+    ffmpegPath: (env.FFMPEG_PATH || "ffmpeg").trim(),
+    assemblyTimeoutMs: 300_000,
+    maxFinalVideoBytes: 120 * 1024 * 1024
   });
 }
 module.exports = { readConfig, DEFAULT_QWEN_BASE_URL, secureBaseUrl };

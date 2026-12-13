@@ -19,6 +19,8 @@ test("production provider readiness endpoint is protected and reports disabled p
     const data = await allowed.json();
     assert.equal(data.video.configured, false);
     assert.equal(data.voice.configured, false);
+    assert.equal(data.persistence.configured, false);
+    assert.equal(data.persistence.provider, "temporary memory");
   } finally {
     await new Promise(resolve => server.close(resolve));
   }

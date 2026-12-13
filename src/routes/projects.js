@@ -6,6 +6,7 @@ function createProjectRouter({ orchestrator, production, config }) {
   return async function handleProjects(req, res, url) {
     if (req.method === "GET" && url.pathname === "/api/production/providers") {
       sendJson(res, 200, {
+        persistence: { configured: Boolean(config.databaseUrl), provider: config.databaseUrl ? "PostgreSQL" : "temporary memory" },
         video: {
           configured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
           provider: config.videoProviderName,
@@ -21,7 +22,7 @@ function createProjectRouter({ orchestrator, production, config }) {
 
     const voiceFile = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/voice\/([a-f0-9-]{36})$/i);
     if (voiceFile && req.method === "GET") {
-      const audio = production.getVoice(voiceFile[1], voiceFile[2]);
+      const audio = await production.getVoice(voiceFile[1], voiceFile[2]);
       if (!audio) { sendJson(res, 404, { error: "Fichier vocal introuvable." }); return true; }
       res.writeHead(200, {
         "Content-Type": audio.contentType,
@@ -31,6 +32,37 @@ function createProjectRouter({ orchestrator, production, config }) {
         "Content-Disposition": "inline; filename=\"carlyx-narration.mp3\""
       });
       res.end(audio.buffer);
+      return true;
+    }
+
+    const assembleRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/assemble$/i);
+    if (assembleRoute && req.method === "POST") {
+      try {
+        const result = await production.assembleProject(assembleRoute[1]);
+        if (result.error) sendJson(res, result.status, { error: result.error });
+        else sendJson(res, 201, { project: result.project, videoUrl: result.videoUrl });
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Assemblage vidéo impossible." });
+      }
+      return true;
+    }
+
+    const finalVideoRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/final-video$/i);
+    if (finalVideoRoute && req.method === "GET") {
+      try {
+        const video = await production.getFinalVideo(finalVideoRoute[1]);
+        if (!video) { sendJson(res, 404, { error: "Vidéo finale introuvable." }); return true; }
+        res.writeHead(200, {
+          "Content-Type": video.contentType,
+          "Content-Length": video.buffer.length,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": "inline; filename=\"carlyx-final.mp4\""
+        });
+        res.end(video.buffer);
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Lecture de la vidéo finale impossible." });
+      }
       return true;
     }
 
@@ -79,7 +111,7 @@ function createProjectRouter({ orchestrator, production, config }) {
     }
 
     if (url.pathname === "/api/projects" && req.method === "GET") {
-      sendJson(res, 200, { projects: orchestrator.list() });
+      sendJson(res, 200, { projects: await orchestrator.list() });
       return true;
     }
     if (url.pathname === "/api/projects" && req.method === "POST") {
@@ -88,7 +120,7 @@ function createProjectRouter({ orchestrator, production, config }) {
       catch (error) { sendJson(res, error.statusCode || 400, { error: error.message }); return true; }
       const validated = validateProjectInput(body);
       if (validated.error) { sendJson(res, 400, { error: validated.error }); return true; }
-      sendJson(res, 201, { project: orchestrator.create(validated.value) });
+      sendJson(res, 201, { project: await orchestrator.create(validated.value) });
       return true;
     }
 
@@ -97,7 +129,7 @@ function createProjectRouter({ orchestrator, production, config }) {
     const [, projectId, sceneId, action] = match;
 
     if (!sceneId && !action && req.method === "GET") {
-      const project = orchestrator.get(projectId);
+      const project = await orchestrator.get(projectId);
       sendJson(res, project ? 200 : 404, project ? { project } : { error: "Projet introuvable." });
       return true;
     }
@@ -111,7 +143,7 @@ function createProjectRouter({ orchestrator, production, config }) {
       return true;
     }
     if (sceneId && action === "approve" && req.method === "POST") {
-      const result = orchestrator.approveScene(projectId, sceneId);
+      const result = await orchestrator.approveScene(projectId, sceneId);
       sendJson(res, result.error ? result.status : 200, result.error ? { error: result.error } : { project: result.project });
       return true;
     }

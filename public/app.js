@@ -368,6 +368,48 @@ function renderProject(project) {
     } else if (!voiceReady) {
       panel.append(createText("p", "form-note", "Voix off indisponible : configure un fournisseur vocal compatible."));
     }
+    if (project.finalVideo?.status === "completed") {
+      const playFinal = createText("button", "small-primary", "Lire le film final");
+      playFinal.type = "button";
+      playFinal.addEventListener("click", async () => {
+        playFinal.disabled = true;
+        try {
+          const media = await fetchMedia("/api/projects/" + project.id + "/final-video");
+          const player = document.createElement("video");
+          player.className = "scene-video";
+          player.controls = true;
+          player.playsInline = true;
+          player.src = URL.createObjectURL(media);
+          panel.append(player);
+        } catch (error) {
+          panel.append(createText("p", "error-text", error.message));
+        } finally { playFinal.disabled = false; }
+      });
+      panel.append(playFinal);
+    } else {
+      const assembleButton = createText("button", "small-primary", "Assembler le film final");
+      assembleButton.type = "button";
+      assembleButton.addEventListener("click", async () => {
+        assembleButton.disabled = true;
+        assembleButton.textContent = "Assemblage FFmpeg en cours…";
+        try {
+          const result = await apiFetch("/api/projects/" + project.id + "/assemble", { method: "POST" });
+          renderProject(result.project);
+          const media = await fetchMedia(result.videoUrl);
+          const player = document.createElement("video");
+          player.className = "scene-video";
+          player.controls = true;
+          player.playsInline = true;
+          player.src = URL.createObjectURL(media);
+          panel.append(player);
+        } catch (error) {
+          assembleButton.disabled = false;
+          assembleButton.textContent = "Réessayer l'assemblage";
+          panel.append(createText("p", "error-text", error.message));
+        }
+      });
+      panel.append(assembleButton);
+    }
   }
 }
 
