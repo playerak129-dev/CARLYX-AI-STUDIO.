@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**", "phase-d/**"]
+    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**", "phase-d/**", "phase-e/**"]
   pull_request:
-    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**"]
+    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**", "phase-d/**", "phase-e/**"]
 
 jobs:
   test:
@@ -14,5 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - run: npm install --ignore-scripts --no-audit --no-fund
       - run: npm run check
       - run: npm test
