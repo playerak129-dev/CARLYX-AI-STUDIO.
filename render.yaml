@@ -14,4 +14,4 @@ services:
       - key: QWEN_MODEL
         value: qwen3.5-flash
       - key: QWEN_BASE_URL
-        value: https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1
+        value: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
