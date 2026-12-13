@@ -2,9 +2,9 @@ name: CI
 
 on:
   push:
-    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**"]
+    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**", "phase-d/**"]
   pull_request:
-    branches: ["main", "phase-a/**", "phase-b/**"]
+    branches: ["main", "phase-a/**", "phase-b/**", "phase-c/**"]
 
 jobs:
   test:
