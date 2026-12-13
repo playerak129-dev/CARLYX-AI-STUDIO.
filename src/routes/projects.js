@@ -2,8 +2,82 @@ const { sendJson } = require("../http/respond");
 const { readJsonBody } = require("../http/read-body");
 const { validateProjectInput, validateRevisionInput } = require("../validation/projects");
 
-function createProjectRouter({ orchestrator, config }) {
+function createProjectRouter({ orchestrator, production, config }) {
   return async function handleProjects(req, res, url) {
+    if (req.method === "GET" && url.pathname === "/api/production/providers") {
+      sendJson(res, 200, {
+        video: {
+          configured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
+          provider: config.videoProviderName,
+          protocol: "CARLYX REST Video Jobs v1"
+        },
+        voice: {
+          configured: Boolean(config.voiceApiKey && config.voiceBaseUrl && config.voiceModel),
+          protocol: "OpenAI-compatible Speech API"
+        }
+      });
+      return true;
+    }
+
+    const voiceFile = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/voice\/([a-f0-9-]{36})$/i);
+    if (voiceFile && req.method === "GET") {
+      const audio = production.getVoice(voiceFile[1], voiceFile[2]);
+      if (!audio) { sendJson(res, 404, { error: "Fichier vocal introuvable." }); return true; }
+      res.writeHead(200, {
+        "Content-Type": audio.contentType,
+        "Content-Length": audio.buffer.length,
+        "Cache-Control": "private, no-store",
+        "X-Content-Type-Options": "nosniff",
+        "Content-Disposition": "inline; filename=\"carlyx-narration.mp3\""
+      });
+      res.end(audio.buffer);
+      return true;
+    }
+
+    const voiceRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/voice$/i);
+    if (voiceRoute && req.method === "POST") {
+      try {
+        const result = await production.generateVoice(voiceRoute[1]);
+        if (result.error) { sendJson(res, result.status, { error: result.error }); return true; }
+        sendJson(res, 201, { project: result.project, audioUrl: result.audioUrl });
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Génération vocale impossible." });
+      }
+      return true;
+    }
+
+    const renderRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/scenes\/([a-f0-9-]{36})\/render$/i);
+    if (renderRoute && ["POST", "GET"].includes(req.method)) {
+      try {
+        const result = req.method === "POST"
+          ? await production.startScene(renderRoute[1], renderRoute[2])
+          : await production.refreshScene(renderRoute[1], renderRoute[2]);
+        sendJson(res, result.error ? result.status : 200, result.error ? { error: result.error } : { project: result.project, render: result.render });
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Opération de rendu impossible." });
+      }
+      return true;
+    }
+
+    const videoFile = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/scenes\/([a-f0-9-]{36})\/video$/i);
+    if (videoFile && req.method === "GET") {
+      try {
+        const result = await production.getSceneVideo(videoFile[1], videoFile[2]);
+        if (result.error) { sendJson(res, result.status, { error: result.error }); return true; }
+        res.writeHead(200, {
+          "Content-Type": result.contentType,
+          "Content-Length": result.buffer.length,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": "inline; filename=\"carlyx-scene.mp4\""
+        });
+        res.end(result.buffer);
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Lecture de la vidéo impossible." });
+      }
+      return true;
+    }
+
     if (url.pathname === "/api/projects" && req.method === "GET") {
       sendJson(res, 200, { projects: orchestrator.list() });
       return true;
