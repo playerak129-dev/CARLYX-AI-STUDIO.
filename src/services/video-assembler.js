@@ -23,20 +23,28 @@ function buildFfmpegArgs({ clipPaths, voicePath, outputPath, aspectRatio }) {
   return args;
 }
 
-async function assembleVideo({ clips, voice, aspectRatio, ffmpegPath = "ffmpeg", timeoutMs = 300000, maxOutputBytes = 120 * 1024 * 1024 }) {
-  if (!Array.isArray(clips) || clips.length < 1 || clips.length > 30) throw new Error("L'assemblage exige entre 1 et 30 clips.");
+async function assembleVideo({ clips, clipSources, downloadClip, voice, aspectRatio, ffmpegPath = "ffmpeg", timeoutMs = 300000, maxOutputBytes = 120 * 1024 * 1024, maxTotalInputBytes = 150 * 1024 * 1024 }) {
+  const sources = Array.isArray(clips) ? clips : clipSources;
+  if (!Array.isArray(sources) || sources.length < 1 || sources.length > 30) throw new Error("L'assemblage exige entre 1 et 30 clips.");
+  if (!Array.isArray(clips) && typeof downloadClip !== "function") throw new Error("Téléchargement des clips non configuré.");
   if (!["9:16", "16:9"].includes(aspectRatio)) throw new Error("Format vidéo non pris en charge.");
-  for (const clip of clips) {
-    if (!clip?.buffer?.length || !String(clip.contentType || "").startsWith("video/")) throw new Error("Un clip vidéo téléchargé est invalide.");
-    if (clip.buffer.length > 150 * 1024 * 1024) throw new Error("Un clip dépasse la limite de 150 Mo.");
-  }
   if (voice && (!voice.buffer?.length || !String(voice.contentType || "").startsWith("audio/"))) throw new Error("Le fichier de narration est invalide.");
   const workspace = await fs.mkdtemp(path.join(os.tmpdir(), "carlyx-export-"));
   try {
     const clipPaths = [];
-    for (let index = 0; index < clips.length; index += 1) {
+    let totalInputBytes = 0;
+    for (let index = 0; index < sources.length; index += 1) {
+      const clip = Array.isArray(clips) ? clips[index] : await downloadClip(sources[index]);
+      if (!clip?.buffer?.length || !String(clip.contentType || "").startsWith("video/")) throw new Error("Un clip vidéo téléchargé est invalide.");
+      if (clip.buffer.length > 150 * 1024 * 1024) throw new Error("Un clip dépasse la limite de 150 Mo.");
+      totalInputBytes += clip.buffer.length;
+      if (totalInputBytes > maxTotalInputBytes) {
+        const error = new Error("Le volume total des clips dépasse la limite d'assemblage.");
+        error.statusCode = 413;
+        throw error;
+      }
       const clipPath = path.join(workspace, `scene-${String(index + 1).padStart(2, "0")}.mp4`);
-      await fs.writeFile(clipPath, clips[index].buffer, { flag: "wx", mode: 0o600 });
+      await fs.writeFile(clipPath, clip.buffer, { flag: "wx", mode: 0o600 });
       clipPaths.push(clipPath);
     }
     let voicePath = "";
@@ -49,9 +57,8 @@ async function assembleVideo({ clips, voice, aspectRatio, ffmpegPath = "ffmpeg",
     try {
       await runFile(ffmpegPath, args, { timeout: timeoutMs, maxBuffer: 2 * 1024 * 1024, windowsHide: true });
     } catch (error) {
-      const message = error.code === "ENOENT"
-        ? "FFmpeg est introuvable sur ce serveur."
-        : (error.killed ? "L'assemblage a dépassé le temps autorisé." : "FFmpeg n'a pas pu assembler les clips.");
+      const message = error.code === "ENOENT" ? "FFmpeg est introuvable sur ce serveur." :
+        (error.killed ? "L'assemblage a dépassé le temps autorisé." : "FFmpeg n'a pas pu assembler les clips.");
       const wrapped = new Error(message);
       wrapped.statusCode = error.code === "ENOENT" ? 503 : 502;
       throw wrapped;
@@ -67,5 +74,4 @@ async function assembleVideo({ clips, voice, aspectRatio, ffmpegPath = "ffmpeg",
     await fs.rm(workspace, { recursive: true, force: true }).catch(() => {});
   }
 }
-
 module.exports = { assembleVideo, buildFfmpegArgs };
