@@ -66,6 +66,12 @@ Media guardrails:
 
 The binary media is stored in PostgreSQL for this prototype. This is suitable only for small projects and is not a substitute for dedicated object storage at scale. Keep an eye on the database provider's storage and egress quotas.
 
+### Zero-cost database setup
+
+For a $0 prototype, Neon Free is the recommended PostgreSQL target: its published allowance currently includes 1 GB of database storage, 100 compute-hours and 5 GB of monthly public transfer per project; compute scales to zero after five minutes of inactivity. Limits and plan terms can change. Create a database in Neon, copy its PostgreSQL connection string, then add it as the private `DATABASE_URL` environment variable in Render.
+
+Do not use Render Free Postgres as permanent storage: Render currently states that free Postgres databases expire after 30 days. Render Free web services also have ephemeral local filesystems, so the temporary FFmpeg workspace must never be treated as persistent storage.
+
 ## FFmpeg export
 
 The export pipeline uses the system FFmpeg executable; no binary is bundled into the repository.
