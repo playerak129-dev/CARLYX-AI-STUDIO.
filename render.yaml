@@ -17,3 +17,19 @@ services:
         value: qwen3.5-flash
       - key: QWEN_BASE_URL
         value: https://dashscope-intl.aliyuncs.com/compatible-mode/v1
+      - key: VIDEO_API_BASE_URL
+        sync: false
+      - key: VIDEO_API_KEY
+        sync: false
+      - key: VIDEO_MODEL
+        sync: false
+      - key: VIDEO_PROVIDER_NAME
+        value: Custom REST video provider
+      - key: VOICE_API_BASE_URL
+        sync: false
+      - key: VOICE_API_KEY
+        sync: false
+      - key: VOICE_MODEL
+        sync: false
+      - key: VOICE_NAME
+        value: alloy
