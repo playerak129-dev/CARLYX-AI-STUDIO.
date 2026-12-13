@@ -40,7 +40,7 @@ class ProductionOrchestrator {
         id: randomUUID(),
         providerTaskId: submitted.id,
         provider: this.videoProvider.config.videoProviderName,
-        status: submitted.status === "completed" ? "completed" : "queued",
+        status: ["queued", "processing", "completed", "failed"].includes(submitted.status) ? submitted.status : "queued",
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         videoUrl: ""
