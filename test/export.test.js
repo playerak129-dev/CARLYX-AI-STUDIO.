@@ -45,8 +45,10 @@ test("final export requires every scene and persists the assembled MP4 asset", a
       download: async taskId => ({ buffer: Buffer.from(taskId), contentType: "video/mp4" })
     },
     speechProvider: {},
-    videoAssembler: async ({ clips, aspectRatio }) => {
+    videoAssembler: async ({ clipSources, downloadClip, aspectRatio }) => {
       assembledCount += 1;
+      assert.equal(clipSources.length, 2);
+      const clips = await Promise.all(clipSources.map(downloadClip));
       assert.equal(clips.length, 2);
       assert.equal(aspectRatio, "9:16");
       return { buffer: Buffer.from("final-mp4"), contentType: "video/mp4" };
