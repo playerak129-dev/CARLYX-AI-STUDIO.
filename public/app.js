@@ -13,6 +13,8 @@ let messages = [];
 let busy = false;
 let accessToken = sessionStorage.getItem("carlyx_access_token") || "";
 let selectedProjectId = "";
+let videoReady = false;
+let voiceReady = false;
 
 function addMessage(role, content, extra = "") {
   const item = document.createElement("div");
@@ -116,6 +118,18 @@ function showWorkspace(workspace) {
   document.getElementById("topTitle").innerHTML = studio ? "Studio de projets <span class=\"model-pill\">QWEN PLANNER</span>" : "Assistant <span class=\"model-pill\">QWEN CLOUD</span>";
   document.getElementById("sidebar").classList.remove("open");
   if (studio) refreshProjects();
+}
+
+async function fetchMedia(url) {
+  const token = requestAccessToken();
+  if (!token) throw new Error("Jeton d'accès requis.");
+  const response = await fetch(url, { headers: { Authorization: "Bearer " + token } });
+  if (response.status === 401) clearAccessToken();
+  if (!response.ok) {
+    const data = await response.json().catch(() => ({}));
+    throw new Error(data.error || "Le média ne peut pas être chargé.");
+  }
+  return response.blob();
 }
 
 function createText(tag, className, value) {
@@ -238,9 +252,123 @@ function renderProject(project) {
       actions.append(approve, revise);
       card.append(actions);
     }
+    if (scene.status === "approved") {
+      const production = document.createElement("div");
+      production.className = "scene-actions";
+      if (!scene.render) {
+        const renderButton = createText("button", "small-primary", videoReady ? "Lancer le rendu vidéo" : "Fournisseur vidéo non configuré");
+        renderButton.type = "button";
+        renderButton.disabled = !videoReady;
+        renderButton.addEventListener("click", async () => {
+          renderButton.disabled = true;
+          renderButton.textContent = "Envoi au fournisseur…";
+          try {
+            const data = await apiFetch("/api/projects/" + project.id + "/scenes/" + scene.id + "/render", { method: "POST" });
+            renderProject(data.project);
+            refreshProjects();
+          } catch (error) {
+            renderButton.disabled = !videoReady;
+            renderButton.textContent = "Réessayer le rendu";
+            panel.append(createText("p", "error-text", error.message));
+          }
+        });
+        production.append(renderButton);
+      } else {
+        production.append(createText("span", "render-status", "Rendu : " + scene.render.status));
+        if (["queued", "processing"].includes(scene.render.status)) {
+          const refresh = createText("button", "small-secondary", "Actualiser l'état");
+          refresh.type = "button";
+          refresh.addEventListener("click", async () => {
+            refresh.disabled = true;
+            try {
+              const data = await apiFetch("/api/projects/" + project.id + "/scenes/" + scene.id + "/render");
+              renderProject(data.project);
+            } catch (error) {
+              refresh.disabled = false;
+              panel.append(createText("p", "error-text", error.message));
+            }
+          });
+          production.append(refresh);
+        }
+        if (scene.render.status === "completed") {
+          const play = createText("button", "small-secondary", "Lire la vidéo");
+          play.type = "button";
+          play.addEventListener("click", async () => {
+            play.disabled = true;
+            play.textContent = "Chargement…";
+            try {
+              const media = await fetchMedia("/api/projects/" + project.id + "/scenes/" + scene.id + "/video");
+              const player = document.createElement("video");
+              player.className = "scene-video";
+              player.controls = true;
+              player.playsInline = true;
+              player.src = URL.createObjectURL(media);
+              card.append(player);
+              play.remove();
+            } catch (error) {
+              play.disabled = false;
+              play.textContent = "Réessayer la lecture";
+              card.append(createText("p", "error-text", error.message));
+            }
+          });
+          production.append(play);
+        }
+        if (scene.render.status === "failed") production.append(createText("span", "error-text", scene.render.error || "Échec du rendu."));
+      }
+      card.append(production);
+    }
     panel.append(card);
   });
-  if (project.status === "ready_for_production") panel.append(createText("p", "success-text", "Toutes les scènes sont approuvées. Le dossier est prêt pour la phase de production vidéo."));
+  if (project.status === "ready_for_production") panel.append(createText("p", "success-text", "Toutes les scènes sont approuvées. Tu peux maintenant lancer les rendus, une scène après l'autre."));
+  const allRendered = project.scenes.length > 0 && project.scenes.every(scene => scene.render?.status === "completed");
+  if (allRendered) {
+    panel.append(createText("p", "success-text", "Toutes les scènes ont été générées. Les fichiers sont disponibles individuellement."));
+    if (voiceReady && project.voice?.status === "completed" && project.voice.id) {
+      const playVoice = createText("button", "small-secondary", "Écouter la narration");
+      playVoice.type = "button";
+      playVoice.addEventListener("click", async () => {
+        playVoice.disabled = true;
+        try {
+          const audio = await fetchMedia("/api/projects/" + project.id + "/voice/" + project.voice.id);
+          const player = document.createElement("audio");
+          player.controls = true;
+          player.className = "voice-player";
+          player.src = URL.createObjectURL(audio);
+          panel.append(player);
+          playVoice.disabled = false;
+        } catch (error) {
+          playVoice.disabled = false;
+          panel.append(createText("p", "error-text", error.message));
+        }
+      });
+      panel.append(playVoice);
+    }
+    if (voiceReady && project.scenes.some(scene => scene.dialogue && scene.dialogue.trim())) {
+      const voiceButton = createText("button", "small-primary", project.voice?.status === "completed" ? "Régénérer la narration" : "Générer la voix off");
+      voiceButton.type = "button";
+      voiceButton.addEventListener("click", async () => {
+        voiceButton.disabled = true;
+        voiceButton.textContent = "Génération de la voix…";
+        try {
+          const data = await apiFetch("/api/projects/" + project.id + "/voice", { method: "POST" });
+          renderProject(data.project);
+          const audio = await fetchMedia(data.audioUrl);
+          const player = document.createElement("audio");
+          player.controls = true;
+          player.className = "voice-player";
+          player.src = URL.createObjectURL(audio);
+          panel.append(player);
+        } catch (error) {
+          voiceButton.disabled = false;
+          voiceButton.textContent = "Réessayer la voix off";
+          panel.append(createText("p", "error-text", error.message));
+        }
+      });
+      panel.append(voiceButton);
+    } else if (!voiceReady) {
+      panel.append(createText("p", "form-note", "Voix off indisponible : configure un fournisseur vocal compatible."));
+    }
+  }
 }
 
 document.getElementById("newProjectForm").addEventListener("submit", async event => {
@@ -304,4 +432,6 @@ function resetChat() {
 fetch("/api/health").then(r => r.json()).then(data => {
   connectionText.textContent = !data.accessConfigured ? "Accès sécurisé à configurer" : (data.providerConfigured ? "Service prêt · " + data.model : "Clé Qwen à configurer");
   statusDot.classList.toggle("online", data.providerConfigured && data.accessConfigured);
+  videoReady = Boolean(data.videoProviderConfigured);
+  voiceReady = Boolean(data.voiceProviderConfigured);
 }).catch(() => { connectionText.textContent = "Service indisponible"; });

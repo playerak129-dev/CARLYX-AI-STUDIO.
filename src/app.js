@@ -8,6 +8,9 @@ const { createApiRouter } = require("./routes/api");
 const { createProjectRouter } = require("./routes/projects");
 const { ProjectOrchestrator } = require("./services/project-orchestrator");
 const { generateQwenText } = require("./services/qwen-text");
+const { RestVideoProvider } = require("./providers/video-rest");
+const { RestSpeechProvider } = require("./providers/speech-rest");
+const { ProductionOrchestrator } = require("./services/production-orchestrator");
 
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const PUBLIC_FILES = new Set(["index.html", "styles.css", "app.js"]);
@@ -24,7 +27,10 @@ function createApp({ config = readConfig() } = {}) {
     maxRequests: config.rateLimitMax
   });
   const orchestrator = new ProjectOrchestrator({ generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
-  const projectRouter = createProjectRouter({ orchestrator, config });
+  const videoProvider = new RestVideoProvider(config);
+  const speechProvider = new RestSpeechProvider(config);
+  const production = new ProductionOrchestrator({ projectStore: orchestrator.store, videoProvider, speechProvider });
+  const projectRouter = createProjectRouter({ orchestrator, production, config });
   const handleApi = createApiRouter({ config, rateLimiter, projectRouter });
 
   const server = http.createServer(async (req, res) => {

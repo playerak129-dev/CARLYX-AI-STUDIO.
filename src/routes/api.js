@@ -13,7 +13,9 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
         providerConfigured: Boolean(config.qwenApiKey),
         accessConfigured: config.accessToken.length >= 32,
         model: config.qwenModel,
-        projectStudio: true
+        projectStudio: true,
+        videoProviderConfigured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
+        voiceProviderConfigured: Boolean(config.voiceApiKey && config.voiceBaseUrl && config.voiceModel)
       });
       return true;
     }
@@ -31,7 +33,7 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
       return true;
     }
 
-    if (url.pathname.startsWith("/api/projects")) {
+    if (url.pathname.startsWith("/api/projects") || url.pathname.startsWith("/api/production")) {
       if (projectRouter && await projectRouter(req, res, url)) return true;
       sendJson(res, 404, { error: "Route de projet introuvable." });
       return true;

@@ -1,38 +1,40 @@
 # CARLYX AI STUDIO — Architecture
 
-## Responsibilities
+## Boundaries
 
-- `src/config.js`: validates and centralizes environment configuration.
-- `src/app.js`: creates the HTTP server and serves allowlisted public assets.
-- `src/routes/`: defines API contracts and dispatches use cases.
-- `src/security/`: shared bearer-token verification and in-memory rate limiting.
-- `src/validation/`: validates chat, project and scene-correction inputs.
-- `src/services/`: project orchestration, temporary project store and Qwen text adapter.
-- `src/providers/`: isolates external provider calls and server-side secrets.
-- `src/http/`: JSON request parsing and response headers.
+- `src/config.js`: validates environment configuration and HTTPS provider roots.
+- `src/app.js`: HTTP server and dependency composition.
+- `src/routes/`: authenticated API contracts.
+- `src/security/`: access-token verification and process-local rate limiting.
+- `src/validation/`: chat, project and revision validation.
+- `src/services/project-orchestrator.js`: Qwen project planning and scene approvals.
+- `src/services/production-orchestrator.js`: scene job lifecycle, ordering and voice assets.
+- `src/providers/video-rest.js`: asynchronous REST video provider adapter.
+- `src/providers/speech-rest.js`: OpenAI-compatible speech adapter.
+- `src/http/`: response headers and bounded JSON parsing.
 
-## Project lifecycle
+## Planning lifecycle
 
 `draft → in_review → ready_for_production`
 
-- A project begins as a validated creative brief.
-- Qwen produces a structured plan with characters and ordered scenes.
-- Every scene starts at `pending_approval`.
-- Approval is sequential: scene N cannot be approved before all earlier scenes.
-- A pending scene can be revised through Qwen using explicit user feedback.
-- The project becomes ready only after all scenes are approved.
+Every scene starts pending approval. Scenes must be approved sequentially. Qwen revisions return the changed scene to pending approval.
 
-## Current storage boundary
+## Production lifecycle
 
-`InMemoryProjectStore` is a deliberate prototype adapter. It supports create, read, list and update operations, but data is lost when the process restarts and is not shared across instances. Replace it with a persistent repository adapter before production use. Do not claim durability.
+A scene must be approved. Scene 1 can be submitted first. Scene N cannot be submitted until scene N-1 has a completed render. A provider job is tracked as `queued`, `processing`, `completed` or `failed`. The client polls by requesting the render status endpoint; no in-process timer or durable worker is required.
 
-## Provider boundary
+Only a completed job can be streamed through the authenticated media route. Provider media URLs are not returned to the browser. The adapter restricts media URLs to HTTPS on the configured provider hostname to reduce SSRF risk.
 
-Qwen is used for planning, text generation and scene corrections only. The project workflow does not render video or create media assets. Video generation, provider jobs, retries, cost tracking and asset storage belong to the production phase.
+The optional voice adapter accepts an OpenAI-compatible speech endpoint. Audio is held in memory and streamed only through an authenticated route.
 
-## Security and scaling limits
+## Provider contract and configuration
 
-- The bearer token is shared, not per-user authentication.
-- The in-memory rate limiter resets on restart and is not distributed.
-- Project endpoints are protected by the same access-token gate as chat.
-- Secrets remain in server environment variables and are never included in browser responses.
+The video adapter is a generic CARLYX contract, not a vendor integration claim. It expects POST `/videos`, GET `/videos/:id`, and either a same-host HTTPS media URL or GET `/videos/:id/content`. A provider with a different contract needs a dedicated adapter. The voice adapter expects POST `/audio/speech`.
+
+No external video or voice provider is selected or configured by default. Check current API access, free allowance, regional availability, licensing and pricing before adding credentials.
+
+## Storage and deployment limits
+
+The project store, render metadata and audio assets are in memory. They are lost on restart and not shared across instances. Render's ephemeral filesystem is not treated as durable storage. The current phase does not assemble scene clips into a finished film. Durable storage, job queues, FFmpeg-capable media assembly and a production provider integration remain future work.
+
+The shared bearer token is temporary access control, not individual accounts or roles. The rate limiter is process-local and is not distributed.
