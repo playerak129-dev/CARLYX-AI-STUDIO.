@@ -101,13 +101,34 @@ class RestVideoProvider {
       error.statusCode = 502;
       throw error;
     }
-    const buffer = Buffer.from(await response.arrayBuffer());
-    if (!buffer.length || buffer.length > 150 * 1024 * 1024) {
-      const error = new Error("Le fichier vidéo est vide ou dépasse la limite de 150 Mo.");
+    const maxBytes = 150 * 1024 * 1024;
+    const declaredLength = Number(response.headers.get("content-length") || 0);
+    if (declaredLength > maxBytes) {
+      const error = new Error("Le fichier vidéo dépasse la limite de 150 Mo.");
       error.statusCode = 413;
       throw error;
     }
-    return { buffer, contentType: type };
+    const chunks = [];
+    let totalBytes = 0;
+    if (response.body) {
+      for await (const chunk of response.body) {
+        const part = Buffer.from(chunk);
+        totalBytes += part.length;
+        if (totalBytes > maxBytes) {
+          await response.body.cancel().catch(() => {});
+          const error = new Error("Le fichier vidéo dépasse la limite de 150 Mo.");
+          error.statusCode = 413;
+          throw error;
+        }
+        chunks.push(part);
+      }
+    }
+    if (!totalBytes) {
+      const error = new Error("Le fichier vidéo est vide.");
+      error.statusCode = 502;
+      throw error;
+    }
+    return { buffer: Buffer.concat(chunks, totalBytes), contentType: type };
   }
 }
 
