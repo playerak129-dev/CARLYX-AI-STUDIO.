@@ -323,6 +323,26 @@ function renderProject(project) {
   const allRendered = project.scenes.length > 0 && project.scenes.every(scene => scene.render?.status === "completed");
   if (allRendered) {
     panel.append(createText("p", "success-text", "Toutes les scènes ont été générées. Les fichiers sont disponibles individuellement."));
+    if (voiceReady && project.voice?.status === "completed" && project.voice.id) {
+      const playVoice = createText("button", "small-secondary", "Écouter la narration");
+      playVoice.type = "button";
+      playVoice.addEventListener("click", async () => {
+        playVoice.disabled = true;
+        try {
+          const audio = await fetchMedia("/api/projects/" + project.id + "/voice/" + project.voice.id);
+          const player = document.createElement("audio");
+          player.controls = true;
+          player.className = "voice-player";
+          player.src = URL.createObjectURL(audio);
+          panel.append(player);
+          playVoice.disabled = false;
+        } catch (error) {
+          playVoice.disabled = false;
+          panel.append(createText("p", "error-text", error.message));
+        }
+      });
+      panel.append(playVoice);
+    }
     if (voiceReady && project.scenes.some(scene => scene.dialogue && scene.dialogue.trim())) {
       const voiceButton = createText("button", "small-primary", project.voice?.status === "completed" ? "Régénérer la narration" : "Générer la voix off");
       voiceButton.type = "button";
