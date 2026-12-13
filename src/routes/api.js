@@ -1,8 +1,8 @@
-const { sendJson } = require("../http/respond");
-const { readJsonBody } = require("../http/read-body");
-const { hasValidAccess } = require("../security/access");
-const { validateMessages } = require("../validation/messages");
-const { createQwenReply } = require("../providers/qwen");
+const { sendJson } = require("./http/respond");
+const { readJsonBody } = require("./http/read-body");
+const { hasValidAccess } = require("./security/access");
+const { validateMessages } = require("./validation/messages");
+const { createQwenReply } = require("./providers/qwen");
 
 function createApiRouter({ config, rateLimiter, projectRouter }) {
   return async function handleApi(req, res, url) {
@@ -15,7 +15,8 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
         model: config.qwenModel,
         projectStudio: true,
         videoProviderConfigured: Boolean(config.videoApiKey && config.videoBaseUrl && config.videoModel),
-        voiceProviderConfigured: Boolean(config.voiceApiKey && config.voiceBaseUrl && config.voiceModel),\n        persistenceConfigured: Boolean(config.databaseUrl)
+        voiceProviderConfigured: Boolean(config.voiceApiKey && config.voiceBaseUrl && config.voiceModel),
+        persistenceConfigured: Boolean(config.databaseUrl)
       });
       return true;
     }
@@ -32,13 +33,11 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
       sendJson(res, 429, { error: "Trop de requêtes. Réessaie dans une minute." }, { "Retry-After": "60" });
       return true;
     }
-
     if (url.pathname.startsWith("/api/projects") || url.pathname.startsWith("/api/production")) {
       if (projectRouter && await projectRouter(req, res, url)) return true;
       sendJson(res, 404, { error: "Route de projet introuvable." });
       return true;
     }
-
     if (url.pathname !== "/api/chat") {
       sendJson(res, 404, { error: "Route API introuvable." });
       return true;
@@ -47,7 +46,6 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
       sendJson(res, 405, { error: "Méthode non autorisée." }, { Allow: "POST" });
       return true;
     }
-
     let body;
     try { body = await readJsonBody(req, config.maxBodyBytes); }
     catch (error) { sendJson(res, error.statusCode || 400, { error: error.message || "Impossible de lire la requête." }); return true; }
@@ -58,5 +56,4 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
     return true;
   };
 }
-
 module.exports = { createApiRouter };
