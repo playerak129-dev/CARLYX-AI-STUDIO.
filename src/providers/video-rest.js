@@ -128,7 +128,7 @@ class RestVideoProvider {
       error.statusCode = 502;
       throw error;
     }
-    return { buffer: Buffer.concat(chunks, totalBytes), contentType: type };
+    return { buffer: Buffer.concat(chunks, totalBytes), contentType: type === "application/octet-stream" ? "video/mp4" : type };
   }
 }
 
