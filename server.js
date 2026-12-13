@@ -5,7 +5,9 @@ const path = require("node:path");
 const PORT = Number(process.env.PORT || 3000);
 const PUBLIC_DIR = path.join(__dirname, "public");
 const MODEL = (process.env.QWEN_MODEL || "qwen3.5-flash").trim();
-const BASE_URL = (process.env.QWEN_BASE_URL || "https://ap-southeast-1.maas.qwencloudapi.com/compatible-mode/v1").replace(/\/$/, "");
+// Official Singapore Model Studio OpenAI-compatible endpoint.
+// Override this when the API key belongs to another region.
+const BASE_URL = (process.env.QWEN_BASE_URL || "https://dashscope-intl.aliyuncs.com/compatible-mode/v1").replace(/\/$/, "");
 const MAX_BODY = 1_000_000;
 const WINDOW_MS = 60_000;
 const MAX_REQUESTS = 20;
@@ -42,7 +44,6 @@ function rateLimited(req) {
   current.count += 1;
   clients.set(key, current);
 
-  // Periodically remove expired entries so the map cannot grow forever.
   requestsSinceSweep += 1;
   if (requestsSinceSweep >= 250 || clients.size > 5000) {
     requestsSinceSweep = 0;
