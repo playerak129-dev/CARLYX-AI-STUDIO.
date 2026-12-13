@@ -25,10 +25,11 @@ Open http://localhost:3000. Configure `QWEN_API_KEY` before sending chat message
 
 1. Create a new Web Service from this repository.
 2. Runtime: Node. Build command: `npm install`. Start command: `npm start`.
-3. Add `QWEN_API_KEY` with an API key created in the Singapore region of Alibaba Cloud Model Studio.
-4. Set `QWEN_MODEL` to a model enabled for your account. The default is `qwen3.5-flash`.
-5. Keep `QWEN_BASE_URL` as `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` for a Singapore key. If your key belongs to another region, use that region's official endpoint instead.
-6. Deploy and verify `/api/health`.
+3. Add `APP_ACCESS_TOKEN` as a private secret of at least 32 characters. Generate it with a password manager or a secure random generator. The browser stores the entered token only in the current session.
+4. Add `QWEN_API_KEY` with an API key created in the Singapore region of Alibaba Cloud Model Studio.
+5. Set `QWEN_MODEL` to a model enabled for your account. The default is `qwen3.5-flash`.
+6. Keep `QWEN_BASE_URL` as `https://dashscope-intl.aliyuncs.com/compatible-mode/v1` for a Singapore key. If your key belongs to another region, use that region's official endpoint instead.
+7. Deploy and verify `/api/health`.
 
 **Important:** Model Studio API keys are region-bound. The API key and endpoint must belong to the same region. Workspace-specific endpoints are also supported by Alibaba Cloud; use the endpoint shown in your Model Studio workspace if you choose that format.
 
@@ -37,6 +38,7 @@ Qwen API inference is usage-billed unless your account has applicable credits or
 ## Environment variables
 
 - `PORT`: supplied by Render.
+- `APP_ACCESS_TOKEN`: required shared access secret, minimum 32 characters. Without it, chat requests are blocked. This is temporary shared-token protection, not individual user accounts or role-based authentication.
 - `QWEN_API_KEY`: required secret.
 - `QWEN_MODEL`: defaults to `qwen3.5-flash`.
 - `QWEN_BASE_URL`: defaults to the documented Singapore OpenAI-compatible endpoint. The API key and endpoint region must match.
