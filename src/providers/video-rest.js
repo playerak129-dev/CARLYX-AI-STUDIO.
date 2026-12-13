@@ -1,7 +1,7 @@
 function safeProviderUrl(value, baseUrl) {
   const url = new URL(value, baseUrl);
   const base = new URL(baseUrl);
-  if (url.protocol !== "https:" || url.hostname !== base.hostname) {
+  if (url.protocol !== "https:" || url.hostname !== base.hostname || url.username || url.password) {
     throw new Error("Le fournisseur a retourné une URL média non autorisée.");
   }
   return url.toString();
