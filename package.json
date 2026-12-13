@@ -5,7 +5,8 @@
   "description": "CARLYX AI STUDIO - cloud Qwen chat interface",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js"
+    "check": "node --check server.js && node --check public/app.js",
+    "test": "node --test"
   },
   "engines": {
     "node": ">=20"
