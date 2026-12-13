@@ -34,6 +34,37 @@ function createProjectRouter({ orchestrator, production, config }) {
       return true;
     }
 
+    const assembleRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/assemble$/i);
+    if (assembleRoute && req.method === "POST") {
+      try {
+        const result = await production.assembleProject(assembleRoute[1]);
+        if (result.error) sendJson(res, result.status, { error: result.error });
+        else sendJson(res, 201, { project: result.project, videoUrl: result.videoUrl });
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Assemblage vidéo impossible." });
+      }
+      return true;
+    }
+
+    const finalVideoRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/final-video$/i);
+    if (finalVideoRoute && req.method === "GET") {
+      try {
+        const video = await production.getFinalVideo(finalVideoRoute[1]);
+        if (!video) { sendJson(res, 404, { error: "Vidéo finale introuvable." }); return true; }
+        res.writeHead(200, {
+          "Content-Type": video.contentType,
+          "Content-Length": video.buffer.length,
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Disposition": "inline; filename=\"carlyx-final.mp4\""
+        });
+        res.end(video.buffer);
+      } catch (error) {
+        sendJson(res, error.statusCode || 502, { error: error.message || "Lecture de la vidéo finale impossible." });
+      }
+      return true;
+    }
+
     const voiceRoute = url.pathname.match(/^\/api\/projects\/([a-f0-9-]{36})\/voice$/i);
     if (voiceRoute && req.method === "POST") {
       try {
