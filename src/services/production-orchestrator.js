@@ -2,11 +2,12 @@ const { randomUUID } = require("node:crypto");
 const { assembleVideo } = require("./video-assembler");
 
 class ProductionOrchestrator {
-  constructor({ projectStore, videoProvider, speechProvider, config = {} }) {
+  constructor({ projectStore, videoProvider, speechProvider, videoAssembler = assembleVideo, config = {} }) {
     this.projectStore = projectStore;
     this.videoProvider = videoProvider;
     this.speechProvider = speechProvider;
     this.config = config;
+    this.videoAssembler = videoAssembler;
     this.pendingSubmissions = new Set();
     this.pendingVoice = new Set();
     this.pendingAssembly = new Set();
@@ -110,7 +111,7 @@ class ProductionOrchestrator {
         clips.push(await this.videoProvider.download(scene.render.providerTaskId, scene.render.videoUrl));
       }
       const voice = project.voice?.id ? await this.projectStore.getAsset(projectId, project.voice.id) : null;
-      const assembled = await assembleVideo({
+      const assembled = await this.videoAssembler({
         clips, voice, aspectRatio: project.aspectRatio,
         ffmpegPath: this.config.ffmpegPath,
         timeoutMs: this.config.assemblyTimeoutMs || 300000,
