@@ -5,6 +5,7 @@ function secureBaseUrl(value, label, allowEmpty = true) {
   let parsed;
   try { parsed = new URL(raw); } catch { throw new Error(label + " n'est pas une URL valide."); }
   if (parsed.protocol !== "https:") throw new Error(label + " doit utiliser HTTPS.");
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) throw new Error(label + " ne doit pas contenir d’identifiants, de paramètres ou de fragment.");
   return raw;
 }
 function readConfig(env = process.env) {
