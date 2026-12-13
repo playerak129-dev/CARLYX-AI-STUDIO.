@@ -79,6 +79,10 @@ function createApp({ config = readConfig(), projectStore } = {}) {
   server.requestTimeout = 30_000;
   server.headersTimeout = 15_000;
   server.keepAliveTimeout = 5_000;
+  server.projectStore = persistentStore;
+  server.on("close", () => {
+    if (typeof persistentStore.close === "function") persistentStore.close().catch(error => console.error("Storage shutdown failed:", error.name || "Error"));
+  });
   return server;
 }
 
