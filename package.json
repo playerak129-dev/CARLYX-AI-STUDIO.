@@ -2,10 +2,10 @@
   "name": "carlyx-ai-studio",
   "version": "0.1.0",
   "private": true,
-  "description": "CARLYX AI STUDIO - cloud Qwen chat interface",
+  "description": "CARLYX AI STUDIO - modular Node.js backend and Qwen cloud assistant",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js",
+    "check": "node --check server.js && node --check src/config.js && node --check src/app.js && node --check src/routes/api.js && node --check src/providers/qwen.js && node --check public/app.js",
     "test": "node --test"
   },
   "engines": {

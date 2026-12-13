@@ -1,0 +1,3 @@
+const SECURITY_HEADERS=Object.freeze({"X-Content-Type-Options":"nosniff","Content-Security-Policy":"default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'","X-Frame-Options":"DENY","Referrer-Policy":"strict-origin-when-cross-origin","Permissions-Policy":"camera=(), microphone=(), geolocation=()"});
+function sendJson(res,status,data,headers={}){if(res.headersSent||res.destroyed)return;res.writeHead(status,{...SECURITY_HEADERS,"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store",...headers});res.end(JSON.stringify(data));}
+module.exports={sendJson,SECURITY_HEADERS};
