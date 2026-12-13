@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#090d16">
-  <meta name="description" content="CARLYX AI STUDIO — votre espace IA propulsé par Qwen.">
+  <meta name="description" content="CARLYX AI STUDIO — assistant IA et studio de projets vidéo propulsés par Qwen.">
   <title>CARLYX AI STUDIO</title>
   <link rel="stylesheet" href="/styles.css">
 </head>
@@ -14,7 +14,8 @@
       <div class="brand"><div class="brand-mark">C</div><div><strong>CARLYX</strong><span>AI STUDIO</span></div></div>
       <button class="new-chat" id="newChat"><span>＋</span> Nouvelle discussion</button>
       <div class="side-label">ESPACE DE TRAVAIL</div>
-      <button class="side-link active"><span>◈</span> Assistant IA</button>
+      <button class="side-link active" id="assistantNav"><span>◈</span> Assistant IA</button>
+      <button class="side-link" id="studioNav"><span>▣</span> Studio de projets</button>
       <div class="side-label history-label">RÉCENT</div>
       <div id="history" class="history"><p class="empty-history">Tes conversations apparaîtront ici.</p></div>
       <div class="sidebar-bottom"><div class="status-dot"></div><span id="connectionText">Vérification du service…</span></div>
@@ -22,7 +23,7 @@
     <main class="main">
       <header class="topbar">
         <button class="mobile-menu" id="mobileMenu" aria-label="Ouvrir le menu">☰</button>
-        <div class="top-title">Assistant <span class="model-pill">QWEN CLOUD</span></div>
+        <div class="top-title" id="topTitle">Assistant <span class="model-pill">QWEN CLOUD</span></div>
         <div class="top-actions"><button class="clear-btn" id="accessBtn" type="button">Déconnexion</button><button class="clear-btn" id="clearChat">Effacer</button></div>
       </header>
       <section class="chat-area" id="chatArea">
@@ -39,7 +40,42 @@
         </div>
         <div id="messages" class="messages" aria-live="polite"></div>
       </section>
-      <footer class="composer-wrap">
+      <section class="studio-area" id="studioArea" hidden>
+        <div class="studio-heading">
+          <p class="eyebrow">CARLYX PRODUCTION WORKSPACE</p>
+          <h1>Studio de projets</h1>
+          <p>Transforme ton idée en scénario structuré. Chaque scène attend ton approbation avant la production.</p>
+        </div>
+        <div class="studio-grid">
+          <form id="newProjectForm" class="project-form">
+            <h2>Nouveau projet vidéo</h2>
+            <label for="projectTitle">Titre du projet</label>
+            <input id="projectTitle" name="title" maxlength="100" required placeholder="Ex. : Les secrets de minuit">
+            <label for="projectBrief">Décris ton idée</label>
+            <textarea id="projectBrief" name="brief" minlength="20" maxlength="5000" required rows="5" placeholder="Personnages, histoire, ambiance, événements importants…"></textarea>
+            <div class="form-row">
+              <div><label for="projectLanguage">Langue</label><select id="projectLanguage"><option value="fr">Français</option><option value="ht">Kreyòl ayisyen</option><option value="en">English</option></select></div>
+              <div><label for="projectRatio">Format</label><select id="projectRatio"><option value="9:16">Vertical 9:16</option><option value="16:9">Paysage 16:9</option></select></div>
+            </div>
+            <label for="projectStyle">Style visuel</label>
+            <input id="projectStyle" maxlength="120" value="Cinéma réaliste">
+            <div class="form-row">
+              <div><label for="projectDuration">Durée cible</label><select id="projectDuration"><option value="30">30 secondes</option><option value="60" selected>1 minute</option><option value="120">2 minutes</option><option value="300">5 minutes</option><option value="600">10 minutes</option></select></div>
+              <div><label for="projectContinuity">Personnages</label><select id="projectContinuity"><option value="strict">Continuité stricte</option><option value="flexible">Continuité flexible</option></select></div>
+            </div>
+            <button class="primary-btn" id="createProjectBtn" type="submit">Créer et générer le plan</button>
+            <p class="form-note">La génération utilise Qwen Cloud. Les projets sont temporaires dans cette version et seront perdus au redémarrage du serveur.</p>
+          </form>
+          <div class="project-column">
+            <div class="project-list-panel">
+              <div class="panel-heading"><h2>Mes projets</h2><button id="refreshProjects" class="clear-btn" type="button">Actualiser</button></div>
+              <div id="projectList" class="project-list"><p class="empty-state">Aucun projet chargé.</p></div>
+            </div>
+            <div id="projectDetails" class="project-details"><p class="empty-state">Sélectionne un projet pour voir son scénario et valider les scènes.</p></div>
+          </div>
+        </div>
+      </section>
+      <footer class="composer-wrap" id="composerWrap">
         <form id="chatForm" class="composer">
           <textarea id="prompt" rows="1" maxlength="12000" placeholder="Écris ton message à CARLYX…" aria-label="Ton message"></textarea>
           <button id="sendBtn" class="send-btn" type="submit" aria-label="Envoyer">↑</button>
