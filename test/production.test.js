@@ -86,6 +86,8 @@ test("production enforces approval and sequential scene rendering, then exposes 
 });
 
 test("unconfigured providers fail closed and HTTP provider URLs are rejected", async () => {
-  const config = readConfig({ PORT: "3000", VIDEO_API_BASE_URL: "http://insecure.example/v1" });
-  assert.equal(config.videoBaseUrl, "");
+  assert.throws(() => readConfig({ PORT: "3000", VIDEO_API_BASE_URL: "http://insecure.example/v1" }), /HTTPS/);
+  const config = readConfig({ PORT: "3000" });
+  const provider = new RestVideoProvider(config, async () => { throw new Error("must not be called"); });
+  await assert.rejects(() => provider.submit({ prompt: "x", durationSeconds: 5, aspectRatio: "16:9" }), error => error.statusCode === 503);
 });
