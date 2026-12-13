@@ -33,7 +33,7 @@ function createApiRouter({ config, rateLimiter, projectRouter }) {
       return true;
     }
 
-    if (url.pathname.startsWith("/api/projects")) {
+    if (url.pathname.startsWith("/api/projects") || url.pathname.startsWith("/api/production")) {
       if (projectRouter && await projectRouter(req, res, url)) return true;
       sendJson(res, 404, { error: "Route de projet introuvable." });
       return true;
