@@ -1,8 +1,8 @@
-const { sendJson } = require("./http/respond");
-const { readJsonBody } = require("./http/read-body");
-const { hasValidAccess } = require("./security/access");
-const { validateMessages } = require("./validation/messages");
-const { createQwenReply } = require("./providers/qwen");
+const { sendJson } = require("../http/respond");
+const { readJsonBody } = require("../http/read-body");
+const { hasValidAccess } = require("../security/access");
+const { validateMessages } = require("../validation/messages");
+const { createQwenReply } = require("../providers/qwen");
 
 function createApiRouter({ config, rateLimiter, projectRouter }) {
   return async function handleApi(req, res, url) {
