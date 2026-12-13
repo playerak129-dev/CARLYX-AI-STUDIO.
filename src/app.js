@@ -1,4 +1,73 @@
-const http=require("node:http"),fs=require("node:fs"),path=require("node:path");const {readConfig}=require("./config");const {sendJson,SECURITY_HEADERS}=require("./http/respond");const {InMemoryRateLimiter}=require("./security/rate-limiter");const {createApiRouter}=require("./routes/api");
-const PUBLIC_DIR=path.join(__dirname,"..","public"),PUBLIC_FILES=new Set(["index.html","styles.css","app.js"]),MIME={".html":"text/html; charset=utf-8",".css":"text/css; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml"};
-function createApp({config=readConfig()}={}){const limiter=new InMemoryRateLimiter({windowMs:config.rateLimitWindowMs,maxRequests:config.rateLimitMax});const api=createApiRouter({config,rateLimiter:limiter});const server=http.createServer(async(req,res)=>{let url;try{url=new URL(req.url,"http://localhost");}catch{return sendJson(res,400,{error:"Adresse de requête invalide."});}try{if(await api(req,res,url))return;}catch(e){console.error("Unhandled request error:",e.name||"Error");return sendJson(res,500,{error:"Une erreur interne est survenue."});}if(!["GET","HEAD"].includes(req.method))return sendJson(res,405,{error:"Méthode non autorisée."},{Allow:"GET, HEAD"});let file;try{file=url.pathname==="/ "?"index.html":(url.pathname==="/"?"index.html":decodeURIComponent(url.pathname).replace(/^\\/+/, ""));}catch{return sendJson(res,400,{error:"Adresse de fichier invalide."});}if(!PUBLIC_FILES.has(file))return sendJson(res,404,{error:"Page introuvable."});fs.readFile(path.join(PUBLIC_DIR,file),(err,data)=>{if(err)return sendJson(res,404,{error:"Fichier introuvable."});res.writeHead(200,{...SECURITY_HEADERS,"Content-Type":MIME[path.extname(file)]||"application/octet-stream","Cache-Control":file==="index.html"?"no-cache":"public, max-age=3600"});res.end(req.method==="HEAD"?undefined:data);});});server.requestTimeout=30000;server.headersTimeout=15000;server.keepAliveTimeout=5000;return server;}
-module.exports={createApp};
+const http = require("node:http");
+const fs = require("node:fs");
+const path = require("node:path");
+const { readConfig } = require("./config");
+const { sendJson, SECURITY_HEADERS } = require("./http/respond");
+const { InMemoryRateLimiter } = require("./security/rate-limiter");
+const { createApiRouter } = require("./routes/api");
+
+const PUBLIC_DIR = path.join(__dirname, "..", "public");
+const PUBLIC_FILES = new Set(["index.html", "styles.css", "app.js"]);
+const MIME_TYPES = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".svg": "image/svg+xml"
+};
+
+function createApp({ config = readConfig() } = {}) {
+  const rateLimiter = new InMemoryRateLimiter({
+    windowMs: config.rateLimitWindowMs,
+    maxRequests: config.rateLimitMax
+  });
+  const handleApi = createApiRouter({ config, rateLimiter });
+
+  const server = http.createServer(async (req, res) => {
+    let url;
+    try {
+      url = new URL(req.url, "http://localhost");
+    } catch {
+      return sendJson(res, 400, { error: "Adresse de requête invalide." });
+    }
+
+    try {
+      if (await handleApi(req, res, url)) return;
+    } catch (error) {
+      console.error("Unhandled request error:", error.name || "Error");
+      return sendJson(res, 500, { error: "Une erreur interne est survenue." });
+    }
+
+    if (req.method !== "GET" && req.method !== "HEAD") {
+      return sendJson(res, 405, { error: "Méthode non autorisée." }, { Allow: "GET, HEAD" });
+    }
+
+    let requested;
+    try {
+      const pathname = decodeURIComponent(url.pathname);
+      requested = pathname === "/" ? "index.html" : pathname.replace(/^\/+/, "");
+    } catch {
+      return sendJson(res, 400, { error: "Adresse de fichier invalide." });
+    }
+
+    if (!PUBLIC_FILES.has(requested)) {
+      return sendJson(res, 404, { error: "Page introuvable." });
+    }
+
+    fs.readFile(path.join(PUBLIC_DIR, requested), (error, content) => {
+      if (error) return sendJson(res, 404, { error: "Fichier introuvable." });
+      res.writeHead(200, {
+        ...SECURITY_HEADERS,
+        "Content-Type": MIME_TYPES[path.extname(requested)] || "application/octet-stream",
+        "Cache-Control": requested === "index.html" ? "no-cache" : "public, max-age=3600"
+      });
+      res.end(req.method === "HEAD" ? undefined : content);
+    });
+  });
+
+  server.requestTimeout = 30_000;
+  server.headersTimeout = 15_000;
+  server.keepAliveTimeout = 5_000;
+  return server;
+}
+
+module.exports = { createApp };
