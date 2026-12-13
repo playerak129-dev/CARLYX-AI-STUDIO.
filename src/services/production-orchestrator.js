@@ -6,6 +6,8 @@ class ProductionOrchestrator {
     this.videoProvider = videoProvider;
     this.speechProvider = speechProvider;
     this.audioAssets = new Map();
+    this.pendingSubmissions = new Set();
+    this.pendingVoice = new Set();
   }
 
   getProject(id) {
@@ -25,27 +27,34 @@ class ProductionOrchestrator {
     if (scene.render && ["queued", "processing", "completed"].includes(scene.render.status)) {
       return { error: "Un rendu existe déjà pour cette scène. Consulte son état avant d'en lancer un autre.", status: 409 };
     }
-    const submitted = await this.videoProvider.submit({
-      prompt: scene.visualPrompt,
-      durationSeconds: scene.durationSeconds,
-      aspectRatio: project.aspectRatio
-    });
-    const render = {
-      id: randomUUID(),
-      providerTaskId: submitted.id,
-      provider: this.videoProvider.config.videoProviderName,
-      status: submitted.status === "completed" ? "completed" : "queued",
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      videoUrl: ""
-    };
-    const updated = this.projectStore.update(projectId, current => {
-      current.scenes[index].render = render;
-      current.status = "rendering";
-      current.updatedAt = new Date().toISOString();
-      return current;
-    });
-    return { project: updated, render: publicRender(render) };
+    const lockKey = projectId + ":" + sceneId;
+    if (this.pendingSubmissions.has(lockKey)) return { error: "Un envoi est déjà en cours pour cette scène.", status: 409 };
+    this.pendingSubmissions.add(lockKey);
+    try {
+      const submitted = await this.videoProvider.submit({
+        prompt: scene.visualPrompt,
+        durationSeconds: scene.durationSeconds,
+        aspectRatio: project.aspectRatio
+      });
+      const render = {
+        id: randomUUID(),
+        providerTaskId: submitted.id,
+        provider: this.videoProvider.config.videoProviderName,
+        status: submitted.status === "completed" ? "completed" : "queued",
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        videoUrl: ""
+      };
+      const updated = this.projectStore.update(projectId, current => {
+        current.scenes[index].render = render;
+        current.status = "rendering";
+        current.updatedAt = new Date().toISOString();
+        return current;
+      });
+      return { project: updated, render: publicRender(render) };
+    } finally {
+      this.pendingSubmissions.delete(lockKey);
+    }
   }
 
   async refreshScene(projectId, sceneId) {
@@ -85,20 +94,27 @@ class ProductionOrchestrator {
   async generateVoice(projectId) {
     const project = this.getProject(projectId);
     if (!project) return { error: "Projet introuvable.", status: 404 };
-    if (!project.scenes.length || project.scenes.some(scene => !scene.dialogue.trim())) {
+    if (!project.scenes.length || project.scenes.some(scene => typeof scene.dialogue !== "string" || !scene.dialogue.trim())) {
       return { error: "Ajoute des dialogues aux scènes avant de générer la narration.", status: 409 };
     }
     const script = project.scenes.map(scene => scene.dialogue.trim()).join("\n\n");
     if (script.length > 12000) return { error: "Le texte vocal dépasse la limite de 12 000 caractères.", status: 413 };
-    const audio = await this.speechProvider.generate(script);
-    const assetId = randomUUID();
-    this.audioAssets.set(assetId, { projectId, ...audio, createdAt: Date.now() });
-    const updated = this.projectStore.update(projectId, current => {
-      current.voice = { id: assetId, status: "completed", provider: "configured-speech-provider", createdAt: new Date().toISOString() };
-      current.updatedAt = new Date().toISOString();
-      return current;
-    });
-    return { project: updated, audioUrl: "/api/projects/" + projectId + "/voice/" + assetId };
+    if (this.pendingVoice.has(projectId)) return { error: "Une génération vocale est déjà en cours pour ce projet.", status: 409 };
+    this.pendingVoice.add(projectId);
+    try {
+      const audio = await this.speechProvider.generate(script);
+      const assetId = randomUUID();
+      this.audioAssets.set(assetId, { projectId, ...audio, createdAt: Date.now() });
+      while (this.audioAssets.size > 20) this.audioAssets.delete(this.audioAssets.keys().next().value);
+      const updated = this.projectStore.update(projectId, current => {
+        current.voice = { id: assetId, status: "completed", provider: "configured-speech-provider", createdAt: new Date().toISOString() };
+        current.updatedAt = new Date().toISOString();
+        return current;
+      });
+      return { project: updated, audioUrl: "/api/projects/" + projectId + "/voice/" + assetId };
+    } finally {
+      this.pendingVoice.delete(projectId);
+    }
   }
 
   getVoice(projectId, assetId) {
