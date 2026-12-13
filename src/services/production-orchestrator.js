@@ -88,6 +88,8 @@ class ProductionOrchestrator {
       await this.projectStore.saveAsset({ id: assetId, projectId, kind: "voice", ...audio, createdAt });
       const updated = await this.projectStore.update(projectId, current => {
         current.voice = { id: assetId, status: "completed", provider: "configured-speech-provider", createdAt };
+        delete current.finalVideo;
+        if (current.scenes.every(scene => scene.render?.status === "completed")) current.status = "media_ready";
         current.updatedAt = createdAt;
         return current;
       });
