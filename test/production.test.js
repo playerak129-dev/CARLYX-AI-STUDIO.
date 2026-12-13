@@ -81,7 +81,7 @@ test("production enforces approval and sequential scene rendering, then exposes 
 
   const voice = await production.generateVoice(project.id);
   assert.equal(voice.project.voice.status, "completed");
-  const audio = production.getVoice(project.id, voice.project.voice.id);
+  const audio = await production.getVoice(project.id, voice.project.voice.id);
   assert.equal(audio.contentType, "audio/mpeg");
 });
 
