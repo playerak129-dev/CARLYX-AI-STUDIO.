@@ -11,6 +11,7 @@ const { generateQwenText } = require("./services/qwen-text");
 const { RestVideoProvider } = require("./providers/video-rest");
 const { RestSpeechProvider } = require("./providers/speech-rest");
 const { ProductionOrchestrator } = require("./services/production-orchestrator");
+const { createProjectStore } = require("./services/project-store");
 
 const PUBLIC_DIR = path.join(__dirname, "..", "public");
 const PUBLIC_FILES = new Set(["index.html", "styles.css", "app.js"]);
@@ -21,15 +22,15 @@ const MIME_TYPES = {
   ".svg": "image/svg+xml"
 };
 
-function createApp({ config = readConfig() } = {}) {
+function createApp({ config = readConfig(), projectStore } = {}) {
   const rateLimiter = new InMemoryRateLimiter({
     windowMs: config.rateLimitWindowMs,
     maxRequests: config.rateLimitMax
   });
-  const orchestrator = new ProjectOrchestrator({ generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
+  const persistentStore = projectStore || createProjectStore(config);\n  const orchestrator = new ProjectOrchestrator({ store: persistentStore, generateText: (messages, options) => generateQwenText(messages, { ...options, config }) });
   const videoProvider = new RestVideoProvider(config);
   const speechProvider = new RestSpeechProvider(config);
-  const production = new ProductionOrchestrator({ projectStore: orchestrator.store, videoProvider, speechProvider });
+  const production = new ProductionOrchestrator({ projectStore: orchestrator.store, videoProvider, speechProvider, config });
   const projectRouter = createProjectRouter({ orchestrator, production, config });
   const handleApi = createApiRouter({ config, rateLimiter, projectRouter });
 
